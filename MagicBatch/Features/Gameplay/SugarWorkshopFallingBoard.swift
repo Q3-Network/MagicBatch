@@ -1,6 +1,7 @@
 import SwiftUI
+import UIKit
 
-struct SugarWorkshopBoardMetrics {
+struct SugarWorkshopMatchBoardLayoutMeasure {
     var size: CGSize
     var columns: Int
     var rows: Int
@@ -55,18 +56,18 @@ struct SugarWorkshopFallingBoard: View {
 
     var body: some View {
         GeometryReader { geo in
-            let metrics = SugarWorkshopBoardMetrics(size: geo.size, columns: snapshot.width, rows: snapshot.height)
+            let metrics = SugarWorkshopMatchBoardLayoutMeasure(size: geo.size, columns: snapshot.width, rows: snapshot.height)
             boardLayers(metrics: metrics)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .contentShape(Rectangle())
                 .gesture(boardGesture(metrics: metrics))
-                .animation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.boardResolve, reduceMotion: reduceMotion, calm: calmAnimation), value: snapshot.resolutionSerial)
+                .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.boardResolve, reduceMotion: reduceMotion, calm: calmAnimation), value: snapshot.resolutionSerial)
         }
         .allowsHitTesting(isResolving == false)
         .accessibilityElement(children: .contain)
     }
 
-    private func boardLayers(metrics: SugarWorkshopBoardMetrics) -> some View {
+    private func boardLayers(metrics: SugarWorkshopMatchBoardLayoutMeasure) -> some View {
         ZStack {
             ForEach(snapshot.cells.indices, id: \.self) { index in
                 SugarWorkshopBoardCellBackground(cell: snapshot.cells[index], side: metrics.cellSide)
@@ -79,7 +80,7 @@ struct SugarWorkshopFallingBoard: View {
         }
     }
 
-    private func boardGesture(metrics: SugarWorkshopBoardMetrics) -> some Gesture {
+    private func boardGesture(metrics: SugarWorkshopMatchBoardLayoutMeasure) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in onTouch(metrics.index(at: value.location)) }
             .onEnded { _ in onRelease() }
@@ -101,14 +102,25 @@ struct SugarWorkshopBoardPiece: Identifiable {
 }
 
 struct SugarWorkshopBoardCellBackground: View {
-    let cell: SugarWorkshopCellState
+    let cell: SugarWorkshopMatchBoardCellCondition
     let side: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous)
-            .fill(cell.isChocolateBlock ? SugarWorkshopSemanticColor.obstacleSurface : SugarWorkshopSemanticColor.boardCell)
-            .frame(width: side, height: side)
-            .overlay(markers)
+        ZStack {
+            if cell.isChocolateBlock {
+                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous)
+                    .fill(SugarWorkshopSemanticColor.obstacleSurface)
+            } else if SugarWorkshopAssetProvider.bundledImage(named: "Game Cell") != nil {
+                SugarWorkshopFittedCatalogImage(assetCatalogName: "Game Cell", height: side, contentMode: .fill)
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous))
+            } else {
+                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous)
+                    .fill(SugarWorkshopSemanticColor.boardCell)
+            }
+        }
+        .frame(width: side, height: side)
+        .overlay(markers)
     }
 
     @ViewBuilder
@@ -148,8 +160,16 @@ struct SugarWorkshopBoardPieceView: View {
         }
         .frame(width: side, height: side)
         .background(
-            RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous)
-                .fill(isSelected ? SugarWorkshopSemanticColor.boardCellSelected : Color.clear)
+            Group {
+                if isSelected, SugarWorkshopAssetProvider.bundledImage(named: "Selected Cell") != nil {
+                    SugarWorkshopFittedCatalogImage(assetCatalogName: "Selected Cell", height: side, contentMode: .fill)
+                        .frame(width: side, height: side)
+                        .clipShape(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous))
+                } else {
+                    RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.boardCell, style: .continuous)
+                        .fill(isSelected ? SugarWorkshopSemanticColor.boardCellSelected : Color.clear)
+                }
+            }
         )
         .overlay(alignment: .topLeading) { badge }
         .accessibilityLabel(piece.payload.kind.displayName)
@@ -167,9 +187,9 @@ struct SugarWorkshopBoardPieceView: View {
 
 struct SugarWorkshopMechanicCoach: View {
     let topic: SugarWorkshopMechanicTopic
-    let sequence: [SugarWorkshopIngredientKind]
+    let sequence: [SugarWorkshopKitchenIngredientIdentity]
     let progress: Int
-    let onTap: (SugarWorkshopIngredientKind) -> Void
+    let onTap: (SugarWorkshopKitchenIngredientIdentity) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
@@ -178,8 +198,16 @@ struct SugarWorkshopMechanicCoach: View {
             Text("Tap this game formula in order.").font(SugarWorkshopTypography.labelCompact()).foregroundStyle(SugarWorkshopSemanticColor.primaryText)
             SugarWorkshopCoachSequence(sequence: sequence, progress: progress, onTap: onTap)
         }
-        .padding(SugarWorkshopSpacing.generous)
-        .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.sheet, style: .continuous).fill(SugarWorkshopSemanticColor.screenBackground))
+        .padding(SugarWorkshopSpacing.expansive)
+        .background(
+            SugarWorkshopCatalogPlate(
+                assetCatalogName: "Popup Frame",
+                fallback: SugarWorkshopSemanticColor.screenBackground,
+                topFraction: 0.18,
+                bottomFraction: 0.16,
+                sideFraction: 0.12
+            )
+        )
         .padding(SugarWorkshopSpacing.comfortable)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SugarWorkshopSemanticColor.primaryText.opacity(0.28).ignoresSafeArea())
@@ -187,25 +215,30 @@ struct SugarWorkshopMechanicCoach: View {
 }
 
 struct SugarWorkshopCoachSequence: View {
-    let sequence: [SugarWorkshopIngredientKind]
+    let sequence: [SugarWorkshopKitchenIngredientIdentity]
     let progress: Int
-    let onTap: (SugarWorkshopIngredientKind) -> Void
+    let onTap: (SugarWorkshopKitchenIngredientIdentity) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: SugarWorkshopSpacing.regular) {
+                Color.clear.frame(width: SugarWorkshopSpacing.expansive)
                 ForEach(Array(sequence.enumerated()), id: \.offset) { index, kind in
                     Button(action: { onTap(kind) }) {
                         VStack {
                             SugarWorkshopAssetProvider.ingredientSlot(kind, width: 44, height: 44, isSelected: index == progress)
-                            Text(kind.displayName).font(SugarWorkshopTypography.captionQuiet())
+                            Text(kind.displayName)
+                                .font(SugarWorkshopTypography.captionQuiet())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                         }
                         .opacity(index < progress ? 0.4 : 1)
                     }
-                    .buttonStyle(SugarWorkshopTabItemPressStyle())
+                    .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
                 }
+                Color.clear.frame(width: SugarWorkshopSpacing.expansive)
             }
-            .padding(.horizontal, SugarWorkshopSpacing.comfortable)
         }
+        .padding(.horizontal, -SugarWorkshopSpacing.expansive)
     }
 }

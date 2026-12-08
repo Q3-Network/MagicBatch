@@ -3,13 +3,13 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopRecipeListPresenter: ObservableObject {
-    @Published var recipes: [SugarWorkshopRecipeRecord] = []
+    @Published var recipes: [SugarWorkshopStoredKitchenRecipeDocument] = []
     @Published var query = ""
     @Published var category: SugarWorkshopKitchenRecipeCategory?
     @Published var favoritesOnly = false
     @Published var failure = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             recipes = try container.recipes?.all() ?? []
             failure = ""
@@ -18,7 +18,7 @@ final class SugarWorkshopRecipeListPresenter: ObservableObject {
         }
     }
 
-    var visible: [SugarWorkshopRecipeRecord] {
+    var visible: [SugarWorkshopStoredKitchenRecipeDocument] {
         recipes.filter { recipe in
             let matchesQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || recipe.name.localizedCaseInsensitiveContains(query)
             let matchesCategory = category == nil || recipe.category == category
@@ -29,8 +29,8 @@ final class SugarWorkshopRecipeListPresenter: ObservableObject {
 }
 
 struct SugarWorkshopRecipeListScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopRecipeListPresenter()
 
     var body: some View {
@@ -44,10 +44,12 @@ struct SugarWorkshopRecipeListScreen: View {
 
 struct SugarWorkshopRecipeListBody: View {
     @ObservedObject var presenter: SugarWorkshopRecipeListPresenter
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
+            SugarWorkshopFittedCatalogImage(assetCatalogName: "Recipe Collection", height: 112)
+                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopTextWell(title: "Search recipes", text: $presenter.query)
                 .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopChoiceChips(options: SugarWorkshopKitchenRecipeCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = presenter.category == $0 ? nil : $0 })
@@ -93,8 +95,8 @@ struct SugarWorkshopRecipeListBody: View {
 }
 
 struct SugarWorkshopRecipeRow: View {
-    let recipe: SugarWorkshopRecipeRecord
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    let recipe: SugarWorkshopStoredKitchenRecipeDocument
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         HStack(alignment: .center, spacing: SugarWorkshopSpacing.regular) {
@@ -116,7 +118,7 @@ struct SugarWorkshopRecipeRow: View {
 struct SugarWorkshopStoredPhoto: View {
     let fileName: String
     let side: CGFloat
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         Group {
@@ -133,15 +135,15 @@ struct SugarWorkshopStoredPhoto: View {
     }
 }
 
-struct SugarWorkshopRecipeDetailScreen: View {
+struct SugarWorkshopSavedRecipeReadingScreen: View {
     let recipeIdentifier: UUID
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
-    @StateObject private var presenter = SugarWorkshopRecipeDetailPresenter()
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
+    @StateObject private var presenter = SugarWorkshopSavedRecipeReadingPresenter()
 
     var body: some View {
         SugarWorkshopScreenScaffold(title: presenter.recipe?.name ?? "Recipe", subtitle: presenter.recipe?.category.title, onBack: { applicationState.recipePath.removeLast() }) {
-            SugarWorkshopRecipeDetailBody(presenter: presenter, recipeIdentifier: recipeIdentifier)
+            SugarWorkshopSavedRecipeReadingBody(presenter: presenter, recipeIdentifier: recipeIdentifier)
         }
         .onAppear { presenter.load(container, id: recipeIdentifier) }
         .onChange(of: applicationState.revision) { _ in presenter.load(container, id: recipeIdentifier) }
@@ -153,12 +155,12 @@ struct SugarWorkshopRecipeDetailScreen: View {
     }
 }
 
-final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
-    @Published var recipe: SugarWorkshopRecipeRecord?
+final class SugarWorkshopSavedRecipeReadingPresenter: ObservableObject {
+    @Published var recipe: SugarWorkshopStoredKitchenRecipeDocument?
     @Published var failure = ""
     @Published var confirmDelete = false
 
-    func load(_ container: SugarWorkshopDependencyContainer, id: UUID) {
+    func load(_ container: SugarWorkshopRuntimeDependencyGraph, id: UUID) {
         do {
             recipe = try container.recipes?.recipe(id: id)
             failure = ""
@@ -167,7 +169,7 @@ final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
         }
     }
 
-    func toggleFavorite(_ container: SugarWorkshopDependencyContainer) {
+    func toggleFavorite(_ container: SugarWorkshopRuntimeDependencyGraph) {
         guard var recipe, let recipes = container.recipes else { return }
         recipe.isFavorite.toggle()
         recipe.updatedAt = Date()
@@ -181,12 +183,12 @@ final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
         }
     }
 
-    func duplicate(_ container: SugarWorkshopDependencyContainer, state: SugarWorkshopApplicationState) {
+    func duplicate(_ container: SugarWorkshopRuntimeDependencyGraph, state: SugarWorkshopLiveNavigationSession) {
         guard let recipe, let recipes = container.recipes, let photos = container.photos else { return }
         do {
             let copyPhoto = try photos.duplicate(recipe.photoFileName)
             let now = Date()
-            let copy = SugarWorkshopRecipeRecord(
+            let copy = SugarWorkshopStoredKitchenRecipeDocument(
                 id: UUID(),
                 name: "Copy of \(recipe.name)",
                 category: recipe.category,
@@ -198,8 +200,8 @@ final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
                 photoFileName: copyPhoto,
                 createdAt: now,
                 updatedAt: now,
-                ingredients: recipe.ingredients.map { SugarWorkshopRecipeIngredientRecord(id: UUID(), name: $0.name, quantity: $0.quantity, unit: $0.unit, sortIndex: $0.sortIndex) },
-                steps: recipe.steps.map { SugarWorkshopPreparationStepRecord(id: UUID(), text: $0.text, sortIndex: $0.sortIndex) }
+                ingredients: recipe.ingredients.map { SugarWorkshopStoredRecipeIngredientLine(id: UUID(), name: $0.name, quantity: $0.quantity, unit: $0.unit, sortIndex: $0.sortIndex) },
+                steps: recipe.steps.map { SugarWorkshopStoredPreparationStepLine(id: UUID(), text: $0.text, sortIndex: $0.sortIndex) }
             )
             try recipes.save(copy)
             try refresh(container)
@@ -210,7 +212,7 @@ final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
         }
     }
 
-    func delete(_ container: SugarWorkshopDependencyContainer, state: SugarWorkshopApplicationState) {
+    func delete(_ container: SugarWorkshopRuntimeDependencyGraph, state: SugarWorkshopLiveNavigationSession) {
         guard let recipes = container.recipes else { return }
         do {
             let photo = try recipes.delete(id: recipeIdentifierFallback)
@@ -226,17 +228,17 @@ final class SugarWorkshopRecipeDetailPresenter: ObservableObject {
 
     private var recipeIdentifierFallback: UUID { recipe?.id ?? UUID() }
 
-    private func refresh(_ container: SugarWorkshopDependencyContainer) throws {
+    private func refresh(_ container: SugarWorkshopRuntimeDependencyGraph) throws {
         guard let achievements = container.achievements, let levels = container.levels, let orders = container.orders, let recipes = container.recipes, let pantry = container.pantry, let shopping = container.shopping else { return }
         try container.recorder.refreshAchievements(achievements: achievements, levels: levels, orders: orders, recipes: recipes, pantry: pantry, shopping: shopping, preferences: container.preferences)
     }
 }
 
-struct SugarWorkshopRecipeDetailBody: View {
-    @ObservedObject var presenter: SugarWorkshopRecipeDetailPresenter
+struct SugarWorkshopSavedRecipeReadingBody: View {
+    @ObservedObject var presenter: SugarWorkshopSavedRecipeReadingPresenter
     let recipeIdentifier: UUID
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {

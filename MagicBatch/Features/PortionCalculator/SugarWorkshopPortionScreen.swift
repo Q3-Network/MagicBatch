@@ -2,15 +2,15 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopPortionPresenter: ObservableObject {
-    @Published var recipes: [SugarWorkshopRecipeRecord] = []
+    @Published var recipes: [SugarWorkshopStoredKitchenRecipeDocument] = []
     @Published var selected: UUID?
     @Published var desired = 1
     @Published var failure = ""
     @Published var savedNotice = ""
 
-    var recipe: SugarWorkshopRecipeRecord? { recipes.first { $0.id == selected } }
+    var recipe: SugarWorkshopStoredKitchenRecipeDocument? { recipes.first { $0.id == selected } }
 
-    func load(_ container: SugarWorkshopDependencyContainer, initial: UUID?) {
+    func load(_ container: SugarWorkshopRuntimeDependencyGraph, initial: UUID?) {
         recipes = (try? container.recipes?.all()) ?? []
         if selected == nil { selected = initial ?? recipes.first?.id }
         if let recipe { desired = recipe.servingCount }
@@ -25,7 +25,7 @@ final class SugarWorkshopPortionPresenter: ObservableObject {
         }
     }
 
-    func saveCopy(_ container: SugarWorkshopDependencyContainer) {
+    func saveCopy(_ container: SugarWorkshopRuntimeDependencyGraph) {
         guard let recipe, let recipes = container.recipes else {
             failure = "Choose a recipe first."
             return
@@ -36,15 +36,15 @@ final class SugarWorkshopPortionPresenter: ObservableObject {
         }
         do {
             let now = Date()
-            var ingredients: [SugarWorkshopRecipeIngredientRecord] = []
+            var ingredients: [SugarWorkshopStoredRecipeIngredientLine] = []
             for ingredient in recipe.ingredients {
                 guard let quantity = SugarWorkshopRecipeCalculator.adjustedQuantity(original: ingredient.quantity, originalServings: recipe.servingCount, desiredServings: desired) else {
                     failure = "Enter a number above zero."
                     return
                 }
-                ingredients.append(SugarWorkshopRecipeIngredientRecord(id: UUID(), name: ingredient.name, quantity: quantity, unit: ingredient.unit, sortIndex: ingredient.sortIndex))
+                ingredients.append(SugarWorkshopStoredRecipeIngredientLine(id: UUID(), name: ingredient.name, quantity: quantity, unit: ingredient.unit, sortIndex: ingredient.sortIndex))
             }
-            let copy = SugarWorkshopRecipeRecord(id: UUID(), name: "\(recipe.name) for \(desired) servings", category: recipe.category, servingCount: desired, preparationMinutes: recipe.preparationMinutes, cookingMinutes: recipe.cookingMinutes, notes: recipe.notes, isFavorite: false, photoFileName: "", createdAt: now, updatedAt: now, ingredients: ingredients, steps: recipe.steps.map { SugarWorkshopPreparationStepRecord(id: UUID(), text: $0.text, sortIndex: $0.sortIndex) })
+            let copy = SugarWorkshopStoredKitchenRecipeDocument(id: UUID(), name: "\(recipe.name) for \(desired) servings", category: recipe.category, servingCount: desired, preparationMinutes: recipe.preparationMinutes, cookingMinutes: recipe.cookingMinutes, notes: recipe.notes, isFavorite: false, photoFileName: "", createdAt: now, updatedAt: now, ingredients: ingredients, steps: recipe.steps.map { SugarWorkshopStoredPreparationStepLine(id: UUID(), text: $0.text, sortIndex: $0.sortIndex) })
             try recipes.save(copy)
             container.applicationState.bump()
             failure = ""
@@ -54,7 +54,7 @@ final class SugarWorkshopPortionPresenter: ObservableObject {
         }
     }
 
-    func addToShopping(_ container: SugarWorkshopDependencyContainer) {
+    func addToShopping(_ container: SugarWorkshopRuntimeDependencyGraph) {
         guard let recipe, let shopping = container.shopping, let pantry = container.pantry else {
             failure = "Choose a recipe first."
             return
@@ -76,8 +76,8 @@ final class SugarWorkshopPortionPresenter: ObservableObject {
 
 struct SugarWorkshopPortionScreen: View {
     let initialRecipeIdentifier: UUID?
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopPortionPresenter()
 
     var body: some View {
@@ -90,7 +90,7 @@ struct SugarWorkshopPortionScreen: View {
 
 struct SugarWorkshopPortionBody: View {
     @ObservedObject var presenter: SugarWorkshopPortionPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {

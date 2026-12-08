@@ -15,18 +15,18 @@ struct SugarWorkshopCategoryCountBar: Identifiable {
 }
 
 final class SugarWorkshopProgressPresenter: ObservableObject {
-    @Published var levels: [SugarWorkshopLevelProgressRecord] = []
-    @Published var orders: [SugarWorkshopFulfilledOrderRecord] = []
-    @Published var desserts: [SugarWorkshopDessertUnlockRecord] = []
-    @Published var recipes: [SugarWorkshopRecipeRecord] = []
-    @Published var pantry: [SugarWorkshopPantryItemRecord] = []
-    @Published var lists: [SugarWorkshopShoppingListRecord] = []
-    @Published var tallies: [SugarWorkshopIngredientTallyRecord] = []
-    @Published var achievements: [SugarWorkshopAchievementUnlockRecord] = []
+    @Published var levels: [SugarWorkshopStoredLevelProgressEntry] = []
+    @Published var orders: [SugarWorkshopStoredFulfilledOrderEntry] = []
+    @Published var desserts: [SugarWorkshopStoredDessertUnlockEntry] = []
+    @Published var recipes: [SugarWorkshopStoredKitchenRecipeDocument] = []
+    @Published var pantry: [SugarWorkshopStoredPantryIngredientEntry] = []
+    @Published var lists: [SugarWorkshopStoredShoppingListDocument] = []
+    @Published var tallies: [SugarWorkshopStoredIngredientCollectionTally] = []
+    @Published var achievements: [SugarWorkshopStoredAchievementUnlockEntry] = []
     @Published var generousMoveWin = false
     @Published var failure = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             levels = try container.levels?.all() ?? []
             orders = try container.orders?.allOrders() ?? []
@@ -64,7 +64,7 @@ final class SugarWorkshopProgressPresenter: ObservableObject {
     }
 
     var topIngredient: String {
-        guard let top = tallies.max(by: { $0.collectedCount < $1.collectedCount }), let kind = SugarWorkshopIngredientKind(rawValue: top.ingredientRaw) else {
+        guard let top = tallies.max(by: { $0.collectedCount < $1.collectedCount }), let kind = SugarWorkshopKitchenIngredientIdentity(rawValue: top.ingredientRaw) else {
             return "No ingredients collected yet."
         }
         return "\(kind.displayName) \(top.collectedCount)"
@@ -72,8 +72,8 @@ final class SugarWorkshopProgressPresenter: ObservableObject {
 }
 
 struct SugarWorkshopProgressScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopProgressPresenter()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
@@ -91,7 +91,7 @@ struct SugarWorkshopProgressBody: View {
     @ObservedObject var presenter: SugarWorkshopProgressPresenter
     let reduceMotion: Bool
     let calm: Bool
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.generous) {
@@ -162,7 +162,7 @@ struct SugarWorkshopStarChart: View {
     let hasProgress: Bool
     let reduceMotion: Bool
     let calm: Bool
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -173,7 +173,7 @@ struct SugarWorkshopStarChart: View {
                         .foregroundStyle(SugarWorkshopSemanticColor.chartBar)
                 }
                 .frame(height: 180)
-                .animation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.progressChange, reduceMotion: reduceMotion, calm: calm), value: bars.map(\.stars))
+                .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.progressChange, reduceMotion: reduceMotion, calm: calm), value: bars.map(\.stars))
             } else {
                 SugarWorkshopInlineEmpty(emoji: "🌟", asset: "SugarWorkshopEmptyProgress", title: "No levels cleared", message: "Stars appear here after you win a level.", actionTitle: "Play the first level") {
                     applicationState.openLevel(1)
@@ -188,7 +188,7 @@ struct SugarWorkshopRecipeChart: View {
     let bars: [SugarWorkshopCategoryCountBar]
     let reduceMotion: Bool
     let calm: Bool
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -203,7 +203,7 @@ struct SugarWorkshopRecipeChart: View {
                         .foregroundStyle(SugarWorkshopSemanticColor.chartSecondary)
                 }
                 .frame(height: 200)
-                .animation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.progressChange, reduceMotion: reduceMotion, calm: calm), value: bars.map(\.count))
+                .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.progressChange, reduceMotion: reduceMotion, calm: calm), value: bars.map(\.count))
             }
         }
         .padding(.horizontal, SugarWorkshopSpacing.comfortable)
@@ -211,9 +211,9 @@ struct SugarWorkshopRecipeChart: View {
 }
 
 struct SugarWorkshopAchievementScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
-    @State private var records: [SugarWorkshopAchievementUnlockRecord] = []
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
+    @State private var records: [SugarWorkshopStoredAchievementUnlockEntry] = []
 
     var body: some View {
         SugarWorkshopScreenScaffold(title: "Achievements", subtitle: "Earned on this device", onBack: pop) {
@@ -239,7 +239,7 @@ struct SugarWorkshopAchievementScreen: View {
 
 struct SugarWorkshopAchievementRow: View {
     let definition: SugarWorkshopAchievementDefinition
-    let record: SugarWorkshopAchievementUnlockRecord?
+    let record: SugarWorkshopStoredAchievementUnlockEntry?
 
     var body: some View {
         HStack(alignment: .top, spacing: SugarWorkshopSpacing.regular) {

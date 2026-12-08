@@ -31,7 +31,7 @@ struct SugarWorkshopSurfacePressButtonStyle: ButtonStyle {
         configuration.label
             .overlay(SugarWorkshopSemanticColor.pressScrim.opacity(configuration.isPressed ? 1 : 0))
             .animation(
-                SugarWorkshopMotion.resolved(SugarWorkshopMotion.buttonPress, reduceMotion: reduceMotion, calm: calmAnimation),
+                SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.buttonPress, reduceMotion: reduceMotion, calm: calmAnimation),
                 value: configuration.isPressed
             )
     }
@@ -46,13 +46,13 @@ struct SugarWorkshopCardPressButtonStyle: ButtonStyle {
             .overlay(SugarWorkshopSemanticColor.pressScrim.opacity(configuration.isPressed ? 1 : 0))
             .scaleEffect(configuration.isPressed && !reduceMotion && !calmAnimation ? 0.985 : 1)
             .animation(
-                SugarWorkshopMotion.resolved(SugarWorkshopMotion.cardPress, reduceMotion: reduceMotion, calm: calmAnimation),
+                SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.cardPress, reduceMotion: reduceMotion, calm: calmAnimation),
                 value: configuration.isPressed
             )
     }
 }
 
-struct SugarWorkshopTabItemPressStyle: ButtonStyle {
+struct SugarWorkshopPrimarySectionTabPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
 
@@ -61,7 +61,7 @@ struct SugarWorkshopTabItemPressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion && !calmAnimation ? 0.92 : 1)
             .opacity(configuration.isPressed ? 0.72 : 1)
             .animation(
-                SugarWorkshopMotion.resolved(SugarWorkshopMotion.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation),
+                SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation),
                 value: configuration.isPressed
             )
     }
@@ -76,7 +76,7 @@ struct SugarWorkshopEmptyCallPressStyle: ButtonStyle {
             .overlay(SugarWorkshopSemanticColor.pressScrim.opacity(configuration.isPressed ? 1 : 0))
             .scaleEffect(configuration.isPressed && !reduceMotion && !calmAnimation ? 0.96 : 1)
             .animation(
-                SugarWorkshopMotion.resolved(SugarWorkshopMotion.emptyStateCall, reduceMotion: reduceMotion, calm: calmAnimation),
+                SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.emptyStateCall, reduceMotion: reduceMotion, calm: calmAnimation),
                 value: configuration.isPressed
             )
     }

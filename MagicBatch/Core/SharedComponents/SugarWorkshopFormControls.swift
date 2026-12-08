@@ -71,11 +71,14 @@ struct SugarWorkshopChoiceChips<Option: Hashable>: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: SugarWorkshopSpacing.compact) {
+                Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
                 ForEach(options, id: \.self) { option in
                     Button(action: { onSelect(option) }) {
                         Text(title(option))
                             .font(SugarWorkshopTypography.labelCompact())
                             .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .padding(.horizontal, SugarWorkshopSpacing.regular)
                             .frame(height: 36)
                             .background(
@@ -83,10 +86,10 @@ struct SugarWorkshopChoiceChips<Option: Hashable>: View {
                                     .fill(isSelected(option) ? SugarWorkshopSemanticColor.chipSelected : SugarWorkshopSemanticColor.chipRest)
                             )
                     }
-                    .buttonStyle(SugarWorkshopTabItemPressStyle())
+                    .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
                 }
+                Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
             }
-            .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             .padding(.vertical, SugarWorkshopSpacing.tiny)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -210,7 +213,7 @@ struct SugarWorkshopCalendarDayCell: View {
                                 .fill(isSelected ? SugarWorkshopSemanticColor.accent : SugarWorkshopSemanticColor.fieldWell)
                         )
                 }
-                .buttonStyle(SugarWorkshopTabItemPressStyle())
+                .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
             } else {
                 Color.clear.frame(height: 32)
             }

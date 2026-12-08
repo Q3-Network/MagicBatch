@@ -11,11 +11,11 @@ final class SugarWorkshopActiveMatchPresenter: ObservableObject {
     @Published var coachProgress = 0
     private var topic: SugarWorkshopMechanicTopic?
     private let engine = SugarWorkshopGameEngine()
-    private var container: SugarWorkshopDependencyContainer?
+    private var container: SugarWorkshopRuntimeDependencyGraph?
     private var attachedLevel: Int?
     private var recordedTerminal = false
 
-    func attach(_ container: SugarWorkshopDependencyContainer, levelIdentifier: Int) {
+    func attach(_ container: SugarWorkshopRuntimeDependencyGraph, levelIdentifier: Int) {
         guard attachedLevel != levelIdentifier || snapshot == nil else { return }
         self.container = container
         attachedLevel = levelIdentifier
@@ -80,7 +80,7 @@ final class SugarWorkshopActiveMatchPresenter: ObservableObject {
         }
     }
 
-    func coachTap(_ kind: SugarWorkshopIngredientKind) {
+    func coachTap(_ kind: SugarWorkshopKitchenIngredientIdentity) {
         guard let sequence = coachSequence, coachProgress < sequence.count else { return }
         if sequence[coachProgress] == kind {
             coachProgress += 1
@@ -92,7 +92,7 @@ final class SugarWorkshopActiveMatchPresenter: ObservableObject {
 
     var coachTopic: SugarWorkshopMechanicTopic? { topic }
 
-    var coachSequence: [SugarWorkshopIngredientKind]? {
+    var coachSequence: [SugarWorkshopKitchenIngredientIdentity]? {
         snapshot?.orders.first?.sequence
     }
 
@@ -130,8 +130,8 @@ final class SugarWorkshopActiveMatchPresenter: ObservableObject {
 
 struct SugarWorkshopActiveMatchScreen: View {
     let levelIdentifier: Int
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -190,6 +190,16 @@ struct SugarWorkshopActiveMatchScreen: View {
             SugarWorkshopFallingBoard(snapshot: snapshot, chain: presenter.chain, isResolving: presenter.isResolving, onTouch: presenter.touch, onRelease: {
                 presenter.release(reduceMotion: reduceMotion, calm: calmAnimation)
             })
+            .padding(EdgeInsets(top: 52, leading: 34, bottom: 44, trailing: 34))
+            .background(
+                SugarWorkshopCatalogPlate(
+                    assetCatalogName: "Game Board Frame",
+                    fallback: Color.clear,
+                    topFraction: 0.2,
+                    bottomFraction: 0.16,
+                    sideFraction: 0.14
+                )
+            )
             .aspectRatio(1, contentMode: .fit)
         }
     }
@@ -224,7 +234,7 @@ struct SugarWorkshopMatchStatusRow: View {
 }
 
 struct SugarWorkshopOrderBanner: View {
-    let order: SugarWorkshopOrderState
+    let order: SugarWorkshopActiveDessertOrderProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

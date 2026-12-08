@@ -2,12 +2,12 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopShoppingPresenter: ObservableObject {
-    @Published var list: SugarWorkshopShoppingListRecord?
+    @Published var list: SugarWorkshopStoredShoppingListDocument?
     @Published var finishedCount = 0
     @Published var failure = ""
     @Published var quantityDrafts: [UUID: String] = [:]
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             guard let shopping = container.shopping else { return }
             let lists = try shopping.all()
@@ -22,14 +22,14 @@ final class SugarWorkshopShoppingPresenter: ObservableObject {
         }
     }
 
-    func toggle(_ item: SugarWorkshopShoppingItemRecord, container: SugarWorkshopDependencyContainer) {
+    func toggle(_ item: SugarWorkshopStoredShoppingListLine, container: SugarWorkshopRuntimeDependencyGraph) {
         mutate(container) { list in
             guard let index = list.items.firstIndex(where: { $0.id == item.id }) else { return }
             list.items[index].isPurchased.toggle()
         }
     }
 
-    func saveQuantity(_ item: SugarWorkshopShoppingItemRecord, container: SugarWorkshopDependencyContainer) {
+    func saveQuantity(_ item: SugarWorkshopStoredShoppingListLine, container: SugarWorkshopRuntimeDependencyGraph) {
         guard let text = quantityDrafts[item.id], let quantity = SugarWorkshopNumberParsing.finiteNonNegative(from: text) else {
             failure = "Enter a number above zero."
             return
@@ -40,13 +40,13 @@ final class SugarWorkshopShoppingPresenter: ObservableObject {
         }
     }
 
-    func clearPurchased(_ container: SugarWorkshopDependencyContainer) {
+    func clearPurchased(_ container: SugarWorkshopRuntimeDependencyGraph) {
         mutate(container) { list in
             list.items.removeAll { $0.isPurchased }
         }
     }
 
-    func finish(_ container: SugarWorkshopDependencyContainer) {
+    func finish(_ container: SugarWorkshopRuntimeDependencyGraph) {
         guard var current = list, current.items.isEmpty == false, current.items.allSatisfy(\.isPurchased) else {
             failure = "Mark every item purchased before finishing the list."
             return
@@ -68,7 +68,7 @@ final class SugarWorkshopShoppingPresenter: ObservableObject {
         return SugarWorkshopShoppingListEngine.shareText(for: list)
     }
 
-    private func mutate(_ container: SugarWorkshopDependencyContainer, change: (inout SugarWorkshopShoppingListRecord) -> Void) {
+    private func mutate(_ container: SugarWorkshopRuntimeDependencyGraph, change: (inout SugarWorkshopStoredShoppingListDocument) -> Void) {
         guard var current = list, let shopping = container.shopping else { return }
         change(&current)
         current.updatedAt = Date()
@@ -81,15 +81,15 @@ final class SugarWorkshopShoppingPresenter: ObservableObject {
         }
     }
 
-    private func refreshAchievements(_ container: SugarWorkshopDependencyContainer) throws {
+    private func refreshAchievements(_ container: SugarWorkshopRuntimeDependencyGraph) throws {
         guard let achievements = container.achievements, let levels = container.levels, let orders = container.orders, let recipes = container.recipes, let pantry = container.pantry, let shopping = container.shopping else { return }
         try container.recorder.refreshAchievements(achievements: achievements, levels: levels, orders: orders, recipes: recipes, pantry: pantry, shopping: shopping, preferences: container.preferences)
     }
 }
 
 struct SugarWorkshopShoppingScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopShoppingPresenter()
 
     var body: some View {
@@ -111,8 +111,8 @@ struct SugarWorkshopShoppingScreen: View {
 
 struct SugarWorkshopShoppingBody: View {
     @ObservedObject var presenter: SugarWorkshopShoppingPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
@@ -147,26 +147,26 @@ struct SugarWorkshopShoppingBody: View {
 
 struct SugarWorkshopShoppingCategoryBlock: View {
     let category: SugarWorkshopPantryCategory
-    let items: [SugarWorkshopShoppingItemRecord]
+    let items: [SugarWorkshopStoredShoppingListLine]
     @ObservedObject var presenter: SugarWorkshopShoppingPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         if items.isEmpty == false {
             VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
                 Text(category.title).font(SugarWorkshopTypography.titleCard()).foregroundStyle(SugarWorkshopSemanticColor.primaryText)
                 ForEach(items) { item in
-                    SugarWorkshopShoppingItemRow(item: item, presenter: presenter)
+                    SugarWorkshopShoppingListLineRow(item: item, presenter: presenter)
                 }
             }
         }
     }
 }
 
-struct SugarWorkshopShoppingItemRow: View {
-    let item: SugarWorkshopShoppingItemRecord
+struct SugarWorkshopShoppingListLineRow: View {
+    let item: SugarWorkshopStoredShoppingListLine
     @ObservedObject var presenter: SugarWorkshopShoppingPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -191,18 +191,18 @@ struct SugarWorkshopShoppingItemRow: View {
 }
 
 final class SugarWorkshopShoppingBuilderPresenter: ObservableObject {
-    @Published var recipes: [SugarWorkshopRecipeRecord] = []
+    @Published var recipes: [SugarWorkshopStoredKitchenRecipeDocument] = []
     @Published var selected: Set<UUID> = []
     @Published var servings: [UUID: Int] = [:]
     @Published var excludePantry = true
     @Published var failure = ""
 
-    func load(_ container: SugarWorkshopDependencyContainer) {
+    func load(_ container: SugarWorkshopRuntimeDependencyGraph) {
         recipes = (try? container.recipes?.all()) ?? []
         recipes.forEach { servings[$0.id] = $0.servingCount }
     }
 
-    func generate(_ container: SugarWorkshopDependencyContainer) {
+    func generate(_ container: SugarWorkshopRuntimeDependencyGraph) {
         guard let shopping = container.shopping, let pantry = container.pantry else { return }
         let chosen = recipes.filter { selected.contains($0.id) }
         guard chosen.isEmpty == false else {
@@ -229,7 +229,7 @@ final class SugarWorkshopShoppingBuilderPresenter: ObservableObject {
 }
 
 struct SugarWorkshopShoppingBuilderScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @StateObject private var presenter = SugarWorkshopShoppingBuilderPresenter()
 
     var body: some View {
@@ -242,7 +242,7 @@ struct SugarWorkshopShoppingBuilderScreen: View {
 
 struct SugarWorkshopShoppingBuilderBody: View {
     @ObservedObject var presenter: SugarWorkshopShoppingBuilderPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
@@ -262,7 +262,7 @@ struct SugarWorkshopShoppingBuilderBody: View {
 }
 
 struct SugarWorkshopShoppingRecipePick: View {
-    let recipe: SugarWorkshopRecipeRecord
+    let recipe: SugarWorkshopStoredKitchenRecipeDocument
     @ObservedObject var presenter: SugarWorkshopShoppingBuilderPresenter
 
     var body: some View {
@@ -287,7 +287,7 @@ final class SugarWorkshopManualShoppingPresenter: ObservableObject {
     @Published var category: SugarWorkshopPantryCategory = .other
     @Published var failure = ""
 
-    func save(_ container: SugarWorkshopDependencyContainer) {
+    func save(_ container: SugarWorkshopRuntimeDependencyGraph) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { failure = "Name the item."; return }
         guard let quantity = SugarWorkshopNumberParsing.finiteNonNegative(from: quantityText), let shopping = container.shopping else {
@@ -296,7 +296,7 @@ final class SugarWorkshopManualShoppingPresenter: ObservableObject {
         }
         do {
             var list = try shopping.activeList()
-            list.items.append(SugarWorkshopShoppingItemRecord(id: UUID(), name: trimmed, category: category, quantity: quantity, unit: unit, isPurchased: false, sortIndex: list.items.count, createdAt: Date()))
+            list.items.append(SugarWorkshopStoredShoppingListLine(id: UUID(), name: trimmed, category: category, quantity: quantity, unit: unit, isPurchased: false, sortIndex: list.items.count, createdAt: Date()))
             list.updatedAt = Date()
             try shopping.save(list)
             container.applicationState.bump()
@@ -308,7 +308,7 @@ final class SugarWorkshopManualShoppingPresenter: ObservableObject {
 }
 
 struct SugarWorkshopManualShoppingScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @EnvironmentObject private var keyboardRelay: SugarWorkshopKeyboardHeightRelay
     @StateObject private var presenter = SugarWorkshopManualShoppingPresenter()
 
@@ -318,7 +318,9 @@ struct SugarWorkshopManualShoppingScreen: View {
                 SugarWorkshopTextWell(title: "Name", text: $presenter.name)
                 SugarWorkshopTextWell(title: "Quantity", text: $presenter.quantityText)
                 SugarWorkshopChoiceChips(options: SugarWorkshopMeasurementUnit.allCases, title: { $0.title }, isSelected: { $0 == presenter.unit }, onSelect: { presenter.unit = $0 })
+                    .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
                 SugarWorkshopChoiceChips(options: SugarWorkshopPantryCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = $0 })
+                    .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
                 if presenter.failure.isEmpty == false { SugarWorkshopFailureBanner(message: presenter.failure) }
                 SugarWorkshopPrimaryButton(title: "Add to list") { presenter.save(container) }
             }

@@ -10,8 +10,22 @@ enum SugarWorkshopAssetProvider {
         return image
     }
 
+    static func scaledPlate(named assetCatalogName: String, maxPointWidth: CGFloat) -> UIImage? {
+        guard let image = bundledImage(named: assetCatalogName) else { return nil }
+        let sourceWidth = image.size.width
+        guard sourceWidth > maxPointWidth else { return image }
+        let targetHeight = maxPointWidth * (image.size.height / sourceWidth)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: maxPointWidth, height: targetHeight), format: format)
+        return renderer.image { _ in
+            image.draw(in: CGRect(x: 0, y: 0, width: maxPointWidth, height: targetHeight))
+        }
+    }
+
     static func ingredientSlot(
-        _ kind: SugarWorkshopIngredientKind,
+        _ kind: SugarWorkshopKitchenIngredientIdentity,
         width: CGFloat,
         height: CGFloat,
         isSelected: Bool = false,
@@ -25,6 +39,55 @@ enum SugarWorkshopAssetProvider {
             isSelected: isSelected,
             isEnabled: isEnabled
         )
+    }
+}
+
+struct SugarWorkshopCatalogPlate: View {
+    let assetCatalogName: String
+    var fallback: Color
+    var topFraction: CGFloat = 0.32
+    var bottomFraction: CGFloat = 0.28
+    var sideFraction: CGFloat = 0.18
+
+    var body: some View {
+        if let image = SugarWorkshopAssetProvider.scaledPlate(named: assetCatalogName, maxPointWidth: 340) {
+            Image(uiImage: image)
+                .resizable(
+                    capInsets: EdgeInsets(
+                        top: image.size.height * topFraction,
+                        leading: image.size.width * sideFraction,
+                        bottom: image.size.height * bottomFraction,
+                        trailing: image.size.width * sideFraction
+                    ),
+                    resizingMode: .stretch
+                )
+        } else {
+            RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous)
+                .fill(fallback)
+        }
+    }
+}
+
+struct SugarWorkshopFittedCatalogImage: View {
+    let assetCatalogName: String
+    var height: CGFloat
+    var contentMode: ContentMode = .fit
+    var emojiFallback: String = ""
+
+    var body: some View {
+        if let image = SugarWorkshopAssetProvider.bundledImage(named: assetCatalogName) {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: contentMode)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .clipped()
+        } else if emojiFallback.isEmpty == false {
+            Text(emojiFallback)
+                .font(.system(size: min(height * 0.62, 64)))
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+        }
     }
 }
 

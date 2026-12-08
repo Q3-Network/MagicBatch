@@ -18,9 +18,9 @@ struct SugarWorkshopGameEngine {
             levelIdentifier: configuration.identifier,
             width: configuration.width,
             height: configuration.height,
-            cells: Array(repeating: SugarWorkshopCellState.open(), count: configuration.width * configuration.height),
+            cells: Array(repeating: SugarWorkshopMatchBoardCellCondition.open(), count: configuration.width * configuration.height),
             orders: configuration.orders.map {
-                SugarWorkshopOrderState(
+                SugarWorkshopActiveDessertOrderProgress(
                     identifier: $0.identifier,
                     title: $0.title,
                     sequence: $0.sequence,
@@ -42,7 +42,7 @@ struct SugarWorkshopGameEngine {
             twoStarMaxMoves: configuration.twoStarMaxMoves
         )
         var reserved: [Int] = []
-        var kept: [SugarWorkshopOrderState] = []
+        var kept: [SugarWorkshopActiveDessertOrderProgress] = []
         for order in snapshot.orders {
             if let path = findPath(length: order.sequence.count, snapshot: snapshot, blocked: Set(reserved)) {
                 for (step, index) in path.enumerated() where step < order.sequence.count {
@@ -284,8 +284,8 @@ struct SugarWorkshopGameEngine {
         }
     }
 
-    private func pullKind(_ snapshot: inout SugarWorkshopGameSnapshot) -> SugarWorkshopIngredientKind {
-        let pool = snapshot.ingredientPool.isEmpty ? [SugarWorkshopIngredientKind.strawberry] : snapshot.ingredientPool
+    private func pullKind(_ snapshot: inout SugarWorkshopGameSnapshot) -> SugarWorkshopKitchenIngredientIdentity {
+        let pool = snapshot.ingredientPool.isEmpty ? [SugarWorkshopKitchenIngredientIdentity.strawberry] : snapshot.ingredientPool
         var cursor = SugarWorkshopSeededCursor(state: snapshot.randomState)
         let index = cursor.nextInt(pool.count)
         snapshot.randomState = cursor.state == 0 ? 1 : cursor.state
@@ -418,7 +418,7 @@ struct SugarWorkshopGameEngine {
         visited: Set<Int>,
         inheritedLock: Bool,
         wildcardSpent: Bool,
-        remaining: [SugarWorkshopIngredientKind],
+        remaining: [SugarWorkshopKitchenIngredientIdentity],
         snapshot: SugarWorkshopGameSnapshot
     ) -> Bool {
         guard visited.contains(index) == false, step < remaining.count, let payload = snapshot.cells[index].payload else { return false }
@@ -458,7 +458,7 @@ struct SugarWorkshopGameEngine {
         return nil
     }
 
-    private func prefixLocked(_ payloads: [SugarWorkshopIngredientPayload], remaining: [SugarWorkshopIngredientKind]) -> Bool? {
+    private func prefixLocked(_ payloads: [SugarWorkshopIngredientPayload], remaining: [SugarWorkshopKitchenIngredientIdentity]) -> Bool? {
         guard payloads.isEmpty == false, payloads.count <= remaining.count else { return nil }
         var spent = false
         var locked = false

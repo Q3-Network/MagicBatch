@@ -39,7 +39,7 @@ struct SugarWorkshopPantryComparison: Identifiable, Equatable {
 }
 
 enum SugarWorkshopInventoryEngine {
-    static func compare(recipe: SugarWorkshopRecipeRecord, pantry: [SugarWorkshopPantryItemRecord], desiredServings: Int) -> [SugarWorkshopPantryComparison] {
+    static func compare(recipe: SugarWorkshopStoredKitchenRecipeDocument, pantry: [SugarWorkshopStoredPantryIngredientEntry], desiredServings: Int) -> [SugarWorkshopPantryComparison] {
         let servings = max(recipe.servingCount, 1)
         let desired = max(desiredServings, 1)
         return recipe.ingredients.map { ingredient in
@@ -52,7 +52,7 @@ enum SugarWorkshopInventoryEngine {
         }
     }
 
-    static func comparison(name: String, identifier: String, required: Double, unit: SugarWorkshopMeasurementUnit, pantry: [SugarWorkshopPantryItemRecord]) -> SugarWorkshopPantryComparison {
+    static func comparison(name: String, identifier: String, required: Double, unit: SugarWorkshopMeasurementUnit, pantry: [SugarWorkshopStoredPantryIngredientEntry]) -> SugarWorkshopPantryComparison {
         let matches = pantry.filter { namesMatch($0.name, name) }
         if matches.isEmpty {
             return SugarWorkshopPantryComparison(id: identifier, name: name, required: required, unit: unit, available: nil, status: .missing)
@@ -84,19 +84,19 @@ enum SugarWorkshopInventoryEngine {
 }
 
 struct SugarWorkshopShoppingRequest: Equatable {
-    var recipe: SugarWorkshopRecipeRecord
+    var recipe: SugarWorkshopStoredKitchenRecipeDocument
     var desiredServings: Int
 }
 
 enum SugarWorkshopShoppingListEngine {
-    static func proposedItems(from requests: [SugarWorkshopShoppingRequest], pantry: [SugarWorkshopPantryItemRecord], excludingPantry: Bool) -> [SugarWorkshopShoppingItemRecord] {
-        struct Bucket {
+    static func proposedItems(from requests: [SugarWorkshopShoppingRequest], pantry: [SugarWorkshopStoredPantryIngredientEntry], excludingPantry: Bool) -> [SugarWorkshopStoredShoppingListLine] {
+        struct SugarWorkshopMergedShoppingQuantityDraft {
             var name: String
             var category: SugarWorkshopPantryCategory
             var quantity: Double
             var unit: SugarWorkshopMeasurementUnit
         }
-        var buckets: [String: Bucket] = [:]
+        var buckets: [String: SugarWorkshopMergedShoppingQuantityDraft] = [:]
         for request in requests {
             let baseServings = max(request.recipe.servingCount, 1)
             let desired = max(request.desiredServings, 1)
@@ -113,12 +113,12 @@ enum SugarWorkshopShoppingListEngine {
                     buckets[key] = existing
                 } else {
                     let category = pantry.first { SugarWorkshopInventoryEngine.namesMatch($0.name, ingredient.name) }?.category ?? .other
-                    buckets[key] = Bucket(name: ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines), category: category, quantity: needed, unit: ingredient.unit)
+                    buckets[key] = SugarWorkshopMergedShoppingQuantityDraft(name: ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines), category: category, quantity: needed, unit: ingredient.unit)
                 }
             }
         }
         return buckets.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.enumerated().map { offset, bucket in
-            SugarWorkshopShoppingItemRecord(
+            SugarWorkshopStoredShoppingListLine(
                 id: UUID(),
                 name: bucket.name,
                 category: bucket.category,
@@ -131,7 +131,7 @@ enum SugarWorkshopShoppingListEngine {
         }
     }
 
-    static func shareText(for list: SugarWorkshopShoppingListRecord) -> String {
+    static func shareText(for list: SugarWorkshopStoredShoppingListDocument) -> String {
         var lines = [list.title]
         let groups = Dictionary(grouping: list.items, by: \.category)
         for category in SugarWorkshopPantryCategory.allCases {
@@ -151,7 +151,7 @@ enum SugarWorkshopShoppingListEngine {
         return String(format: "%.2f", value)
     }
 
-    private static func compatibleTotal(name: String, unit: SugarWorkshopMeasurementUnit, pantry: [SugarWorkshopPantryItemRecord]) -> Double? {
+    private static func compatibleTotal(name: String, unit: SugarWorkshopMeasurementUnit, pantry: [SugarWorkshopStoredPantryIngredientEntry]) -> Double? {
         let converted = pantry.filter { SugarWorkshopInventoryEngine.namesMatch($0.name, name) }.compactMap {
             SugarWorkshopMeasurementConversion.convert($0.quantity, from: $0.unit, to: unit)
         }
@@ -166,12 +166,12 @@ enum SugarWorkshopShoppingListEngine {
 
 enum SugarWorkshopProgressEngine {
     static func facts(
-        levels: [SugarWorkshopLevelProgressRecord],
-        orders: [SugarWorkshopFulfilledOrderRecord],
-        desserts: [SugarWorkshopDessertUnlockRecord],
-        recipes: [SugarWorkshopRecipeRecord],
-        pantry: [SugarWorkshopPantryItemRecord],
-        lists: [SugarWorkshopShoppingListRecord],
+        levels: [SugarWorkshopStoredLevelProgressEntry],
+        orders: [SugarWorkshopStoredFulfilledOrderEntry],
+        desserts: [SugarWorkshopStoredDessertUnlockEntry],
+        recipes: [SugarWorkshopStoredKitchenRecipeDocument],
+        pantry: [SugarWorkshopStoredPantryIngredientEntry],
+        lists: [SugarWorkshopStoredShoppingListDocument],
         generousMoveWin: Bool
     ) -> SugarWorkshopProgressFacts {
         let completed = levels.filter { $0.timesCompleted > 0 }
@@ -204,7 +204,7 @@ enum SugarWorkshopProgressEngine {
         )
     }
 
-    static func isLevelUnlocked(identifier: Int, levels: [SugarWorkshopLevelProgressRecord]) -> Bool {
+    static func isLevelUnlocked(identifier: Int, levels: [SugarWorkshopStoredLevelProgressEntry]) -> Bool {
         guard identifier >= 1, identifier <= 60 else { return false }
         let chapter = (identifier - 1) / 10 + 1
         let index = (identifier - 1) % 10 + 1
@@ -219,7 +219,7 @@ enum SugarWorkshopProgressEngine {
         return levels.contains { $0.levelIdentifier == identifier - 1 && $0.bestStars > 0 }
     }
 
-    static func nextPlayableIdentifier(levels: [SugarWorkshopLevelProgressRecord]) -> Int {
+    static func nextPlayableIdentifier(levels: [SugarWorkshopStoredLevelProgressEntry]) -> Int {
         for identifier in 1...60 where isLevelUnlocked(identifier: identifier, levels: levels) {
             let cleared = levels.contains { $0.levelIdentifier == identifier && $0.bestStars > 0 }
             if cleared == false { return identifier }

@@ -3,25 +3,24 @@ import Combine
 
 struct SugarWorkshopSplashScreen: View {
     @ObservedObject var presenter: SugarWorkshopLaunchPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
 
     var body: some View {
         VStack(spacing: SugarWorkshopSpacing.generous) {
             Spacer(minLength: SugarWorkshopSpacing.generous)
-            SugarWorkshopAssetSlot(
-                assetCatalogName: "SugarWorkshopSplashEmblem",
-                emojiFallback: "🍰",
-                width: verticalSizeClass == .compact ? 72 : 120,
-                height: verticalSizeClass == .compact ? 72 : 120
+            SugarWorkshopFittedCatalogImage(
+                assetCatalogName: "Splash Screen",
+                height: verticalSizeClass == .compact ? 88 : 168,
+                emojiFallback: "🍰"
             )
+            .padding(.horizontal, SugarWorkshopSpacing.expansive)
             .accessibilityLabel("Magic Batch")
             Text("\(presenter.percent) percent")
                 .font(SugarWorkshopTypography.numeralStat())
                 .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                .animation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.progressChange, reduceMotion: reduceMotion, calm: calmAnimation), value: presenter.percent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             splashFailure
             Spacer(minLength: SugarWorkshopSpacing.generous)
         }

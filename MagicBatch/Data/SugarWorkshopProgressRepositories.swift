@@ -1,10 +1,10 @@
 import CoreData
 import Foundation
 
-final class SugarWorkshopManagedRecordGateway {
-    let stack: SugarWorkshopCoreDataStack
+final class SugarWorkshopManagedPersistenceGateway {
+    let stack: SugarWorkshopOnDevicePersistenceStack
 
-    init(stack: SugarWorkshopCoreDataStack) {
+    init(stack: SugarWorkshopOnDevicePersistenceStack) {
         self.stack = stack
     }
 
@@ -22,7 +22,7 @@ final class SugarWorkshopManagedRecordGateway {
 
     func fetchIdentifier(_ name: String, id: UUID) throws -> NSManagedObject? {
         let request = NSFetchRequest<NSManagedObject>(entityName: name)
-        request.predicate = NSPredicate(format: "%K == %@", SugarWorkshopRecordKey.identifier, id as CVarArg)
+        request.predicate = NSPredicate(format: "%K == %@", SugarWorkshopPersistenceAttributeKey.identifier, id as CVarArg)
         request.fetchLimit = 1
         return try stack.viewContext.fetch(request).first
     }
@@ -46,7 +46,7 @@ final class SugarWorkshopManagedRecordGateway {
     }
 }
 
-enum SugarWorkshopRecordReading {
+enum SugarWorkshopManagedAttributeReading {
     static func text(_ object: NSManagedObject, _ key: String) -> String {
         object.value(forKey: key) as? String ?? ""
     }
@@ -73,77 +73,77 @@ enum SugarWorkshopRecordReading {
 }
 
 final class SugarWorkshopLevelProgressRepository {
-    private let gateway: SugarWorkshopManagedRecordGateway
+    private let gateway: SugarWorkshopManagedPersistenceGateway
 
-    init(gateway: SugarWorkshopManagedRecordGateway) { self.gateway = gateway }
+    init(gateway: SugarWorkshopManagedPersistenceGateway) { self.gateway = gateway }
 
-    func all() throws -> [SugarWorkshopLevelProgressRecord] {
-        try gateway.fetchAll(SugarWorkshopEntityName.levelProgress).compactMap(map)
+    func all() throws -> [SugarWorkshopStoredLevelProgressEntry] {
+        try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.levelProgress).compactMap(map)
     }
 
     func recordVictory(levelIdentifier: Int, score: Int, stars: Int, movesUsed: Int) throws {
         let now = Date()
-        let object = try gateway.fetchInteger(SugarWorkshopEntityName.levelProgress, key: SugarWorkshopRecordKey.levelIdentifier, value: levelIdentifier)
-            ?? gateway.make(SugarWorkshopEntityName.levelProgress)
-        if SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) == nil {
-            object.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-            object.setValue(now, forKey: SugarWorkshopRecordKey.createdAt)
+        let object = try gateway.fetchInteger(SugarWorkshopPersistenceCatalogName.levelProgress, key: SugarWorkshopPersistenceAttributeKey.levelIdentifier, value: levelIdentifier)
+            ?? gateway.make(SugarWorkshopPersistenceCatalogName.levelProgress)
+        if SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) == nil {
+            object.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+            object.setValue(now, forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
         }
-        object.setValue(Int32(levelIdentifier), forKey: SugarWorkshopRecordKey.levelIdentifier)
-        let previousBest = SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.bestScore)
-        let previousStars = SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.bestStars)
-        let times = SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.timesCompleted)
-        let moves = SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.cumulativeMoves)
-        object.setValue(Int32(max(previousBest, score)), forKey: SugarWorkshopRecordKey.bestScore)
-        object.setValue(Int32(max(previousStars, stars)), forKey: SugarWorkshopRecordKey.bestStars)
-        object.setValue(Int32(times + 1), forKey: SugarWorkshopRecordKey.timesCompleted)
-        object.setValue(Int32(moves + movesUsed), forKey: SugarWorkshopRecordKey.cumulativeMoves)
-        object.setValue(now, forKey: SugarWorkshopRecordKey.updatedAt)
+        object.setValue(Int32(levelIdentifier), forKey: SugarWorkshopPersistenceAttributeKey.levelIdentifier)
+        let previousBest = SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.bestScore)
+        let previousStars = SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.bestStars)
+        let times = SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.timesCompleted)
+        let moves = SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.cumulativeMoves)
+        object.setValue(Int32(max(previousBest, score)), forKey: SugarWorkshopPersistenceAttributeKey.bestScore)
+        object.setValue(Int32(max(previousStars, stars)), forKey: SugarWorkshopPersistenceAttributeKey.bestStars)
+        object.setValue(Int32(times + 1), forKey: SugarWorkshopPersistenceAttributeKey.timesCompleted)
+        object.setValue(Int32(moves + movesUsed), forKey: SugarWorkshopPersistenceAttributeKey.cumulativeMoves)
+        object.setValue(now, forKey: SugarWorkshopPersistenceAttributeKey.updatedAt)
         try gateway.save()
     }
 
-    private func map(_ object: NSManagedObject) -> SugarWorkshopLevelProgressRecord? {
-        guard let id = SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) else { return nil }
-        return SugarWorkshopLevelProgressRecord(
+    private func map(_ object: NSManagedObject) -> SugarWorkshopStoredLevelProgressEntry? {
+        guard let id = SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) else { return nil }
+        return SugarWorkshopStoredLevelProgressEntry(
             id: id,
-            levelIdentifier: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.levelIdentifier),
-            bestScore: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.bestScore),
-            bestStars: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.bestStars),
-            timesCompleted: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.timesCompleted),
-            cumulativeMoves: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.cumulativeMoves),
-            createdAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.createdAt) ?? Date(),
-            updatedAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.updatedAt) ?? Date()
+            levelIdentifier: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.levelIdentifier),
+            bestScore: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.bestScore),
+            bestStars: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.bestStars),
+            timesCompleted: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.timesCompleted),
+            cumulativeMoves: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.cumulativeMoves),
+            createdAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.createdAt) ?? Date(),
+            updatedAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.updatedAt) ?? Date()
         )
     }
 }
 
 final class SugarWorkshopActiveMatchRepository {
-    private let gateway: SugarWorkshopManagedRecordGateway
+    private let gateway: SugarWorkshopManagedPersistenceGateway
 
-    init(gateway: SugarWorkshopManagedRecordGateway) { self.gateway = gateway }
+    init(gateway: SugarWorkshopManagedPersistenceGateway) { self.gateway = gateway }
 
     func load() throws -> SugarWorkshopGameSnapshot? {
-        let rows = try gateway.fetchAll(SugarWorkshopEntityName.activeMatch)
-        guard let text = rows.first.map({ SugarWorkshopRecordReading.text($0, SugarWorkshopRecordKey.snapshotJSON) }), text.isEmpty == false else {
+        let rows = try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.activeMatch)
+        guard let text = rows.first.map({ SugarWorkshopManagedAttributeReading.text($0, SugarWorkshopPersistenceAttributeKey.snapshotJSON) }), text.isEmpty == false else {
             return nil
         }
         return try? SugarWorkshopSnapshotCoder.decode(text)
     }
 
     func save(_ snapshot: SugarWorkshopGameSnapshot) throws {
-        let rows = try gateway.fetchAll(SugarWorkshopEntityName.activeMatch)
+        let rows = try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.activeMatch)
         let object: NSManagedObject
         if let existing = rows.first {
             object = existing
         } else {
-            object = try gateway.make(SugarWorkshopEntityName.activeMatch)
+            object = try gateway.make(SugarWorkshopPersistenceCatalogName.activeMatch)
         }
-        if SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) == nil {
-            object.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-            object.setValue(Date(), forKey: SugarWorkshopRecordKey.createdAt)
+        if SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) == nil {
+            object.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+            object.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
         }
-        object.setValue(try SugarWorkshopSnapshotCoder.encode(snapshot), forKey: SugarWorkshopRecordKey.snapshotJSON)
-        object.setValue(Date(), forKey: SugarWorkshopRecordKey.updatedAt)
+        object.setValue(try SugarWorkshopSnapshotCoder.encode(snapshot), forKey: SugarWorkshopPersistenceAttributeKey.snapshotJSON)
+        object.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.updatedAt)
         for extra in rows.dropFirst() {
             gateway.stack.viewContext.delete(extra)
         }
@@ -151,85 +151,85 @@ final class SugarWorkshopActiveMatchRepository {
     }
 
     func clear() throws {
-        let rows = try gateway.fetchAll(SugarWorkshopEntityName.activeMatch)
+        let rows = try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.activeMatch)
         rows.forEach { gateway.stack.viewContext.delete($0) }
         try gateway.save()
     }
 }
 
 final class SugarWorkshopOrderHistoryRepository {
-    private let gateway: SugarWorkshopManagedRecordGateway
+    private let gateway: SugarWorkshopManagedPersistenceGateway
 
-    init(gateway: SugarWorkshopManagedRecordGateway) { self.gateway = gateway }
+    init(gateway: SugarWorkshopManagedPersistenceGateway) { self.gateway = gateway }
 
-    func allOrders() throws -> [SugarWorkshopFulfilledOrderRecord] {
-        try gateway.fetchAll(SugarWorkshopEntityName.fulfilledOrder).compactMap(mapOrder)
+    func allOrders() throws -> [SugarWorkshopStoredFulfilledOrderEntry] {
+        try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.fulfilledOrder).compactMap(mapOrder)
     }
 
-    func allDesserts() throws -> [SugarWorkshopDessertUnlockRecord] {
-        try gateway.fetchAll(SugarWorkshopEntityName.dessertUnlock).compactMap(mapDessert)
+    func allDesserts() throws -> [SugarWorkshopStoredDessertUnlockEntry] {
+        try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.dessertUnlock).compactMap(mapDessert)
     }
 
     func record(orderIdentifier: String, levelIdentifier: Int, dessertIdentifier: String) throws {
-        let order = try gateway.make(SugarWorkshopEntityName.fulfilledOrder)
-        order.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-        order.setValue(orderIdentifier, forKey: SugarWorkshopRecordKey.orderIdentifier)
-        order.setValue(Int32(levelIdentifier), forKey: SugarWorkshopRecordKey.levelIdentifier)
-        order.setValue(dessertIdentifier, forKey: SugarWorkshopRecordKey.dessertIdentifier)
-        order.setValue(Date(), forKey: SugarWorkshopRecordKey.createdAt)
-        let existing = try gateway.fetchString(SugarWorkshopEntityName.dessertUnlock, key: SugarWorkshopRecordKey.dessertIdentifier, value: dessertIdentifier)
+        let order = try gateway.make(SugarWorkshopPersistenceCatalogName.fulfilledOrder)
+        order.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+        order.setValue(orderIdentifier, forKey: SugarWorkshopPersistenceAttributeKey.orderIdentifier)
+        order.setValue(Int32(levelIdentifier), forKey: SugarWorkshopPersistenceAttributeKey.levelIdentifier)
+        order.setValue(dessertIdentifier, forKey: SugarWorkshopPersistenceAttributeKey.dessertIdentifier)
+        order.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
+        let existing = try gateway.fetchString(SugarWorkshopPersistenceCatalogName.dessertUnlock, key: SugarWorkshopPersistenceAttributeKey.dessertIdentifier, value: dessertIdentifier)
         let unlock: NSManagedObject
         if let existing {
             unlock = existing
         } else {
-            unlock = try gateway.make(SugarWorkshopEntityName.dessertUnlock)
+            unlock = try gateway.make(SugarWorkshopPersistenceCatalogName.dessertUnlock)
         }
-        if SugarWorkshopRecordReading.uuid(unlock, SugarWorkshopRecordKey.identifier) == nil {
-            unlock.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-            unlock.setValue(Date(), forKey: SugarWorkshopRecordKey.createdAt)
+        if SugarWorkshopManagedAttributeReading.uuid(unlock, SugarWorkshopPersistenceAttributeKey.identifier) == nil {
+            unlock.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+            unlock.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
         }
-        unlock.setValue(dessertIdentifier, forKey: SugarWorkshopRecordKey.dessertIdentifier)
-        let count = SugarWorkshopRecordReading.integer(unlock, SugarWorkshopRecordKey.completionCount)
-        unlock.setValue(Int32(count + 1), forKey: SugarWorkshopRecordKey.completionCount)
-        unlock.setValue(Date(), forKey: SugarWorkshopRecordKey.updatedAt)
+        unlock.setValue(dessertIdentifier, forKey: SugarWorkshopPersistenceAttributeKey.dessertIdentifier)
+        let count = SugarWorkshopManagedAttributeReading.integer(unlock, SugarWorkshopPersistenceAttributeKey.completionCount)
+        unlock.setValue(Int32(count + 1), forKey: SugarWorkshopPersistenceAttributeKey.completionCount)
+        unlock.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.updatedAt)
         try gateway.save()
     }
 
-    private func mapOrder(_ object: NSManagedObject) -> SugarWorkshopFulfilledOrderRecord? {
-        guard let id = SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) else { return nil }
-        return SugarWorkshopFulfilledOrderRecord(
+    private func mapOrder(_ object: NSManagedObject) -> SugarWorkshopStoredFulfilledOrderEntry? {
+        guard let id = SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) else { return nil }
+        return SugarWorkshopStoredFulfilledOrderEntry(
             id: id,
-            orderIdentifier: SugarWorkshopRecordReading.text(object, SugarWorkshopRecordKey.orderIdentifier),
-            levelIdentifier: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.levelIdentifier),
-            dessertIdentifier: SugarWorkshopRecordReading.text(object, SugarWorkshopRecordKey.dessertIdentifier),
-            createdAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.createdAt) ?? Date()
+            orderIdentifier: SugarWorkshopManagedAttributeReading.text(object, SugarWorkshopPersistenceAttributeKey.orderIdentifier),
+            levelIdentifier: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.levelIdentifier),
+            dessertIdentifier: SugarWorkshopManagedAttributeReading.text(object, SugarWorkshopPersistenceAttributeKey.dessertIdentifier),
+            createdAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.createdAt) ?? Date()
         )
     }
 
-    private func mapDessert(_ object: NSManagedObject) -> SugarWorkshopDessertUnlockRecord? {
-        guard let id = SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) else { return nil }
-        return SugarWorkshopDessertUnlockRecord(
+    private func mapDessert(_ object: NSManagedObject) -> SugarWorkshopStoredDessertUnlockEntry? {
+        guard let id = SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) else { return nil }
+        return SugarWorkshopStoredDessertUnlockEntry(
             id: id,
-            dessertIdentifier: SugarWorkshopRecordReading.text(object, SugarWorkshopRecordKey.dessertIdentifier),
-            completionCount: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.completionCount),
-            createdAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.createdAt) ?? Date(),
-            updatedAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.updatedAt) ?? Date()
+            dessertIdentifier: SugarWorkshopManagedAttributeReading.text(object, SugarWorkshopPersistenceAttributeKey.dessertIdentifier),
+            completionCount: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.completionCount),
+            createdAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.createdAt) ?? Date(),
+            updatedAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.updatedAt) ?? Date()
         )
     }
 }
 
 final class SugarWorkshopAchievementRepository {
-    private let gateway: SugarWorkshopManagedRecordGateway
+    private let gateway: SugarWorkshopManagedPersistenceGateway
 
-    init(gateway: SugarWorkshopManagedRecordGateway) { self.gateway = gateway }
+    init(gateway: SugarWorkshopManagedPersistenceGateway) { self.gateway = gateway }
 
-    func all() throws -> [SugarWorkshopAchievementUnlockRecord] {
-        try gateway.fetchAll(SugarWorkshopEntityName.achievementUnlock).compactMap { object in
-            guard let id = SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) else { return nil }
-            return SugarWorkshopAchievementUnlockRecord(
+    func all() throws -> [SugarWorkshopStoredAchievementUnlockEntry] {
+        try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.achievementUnlock).compactMap { object in
+            guard let id = SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) else { return nil }
+            return SugarWorkshopStoredAchievementUnlockEntry(
                 id: id,
-                achievementIdentifier: SugarWorkshopRecordReading.text(object, SugarWorkshopRecordKey.achievementIdentifier),
-                createdAt: SugarWorkshopRecordReading.date(object, SugarWorkshopRecordKey.createdAt) ?? Date()
+                achievementIdentifier: SugarWorkshopManagedAttributeReading.text(object, SugarWorkshopPersistenceAttributeKey.achievementIdentifier),
+                createdAt: SugarWorkshopManagedAttributeReading.date(object, SugarWorkshopPersistenceAttributeKey.createdAt) ?? Date()
             )
         }
     }
@@ -238,10 +238,10 @@ final class SugarWorkshopAchievementRepository {
         let existing = try all().map(\.achievementIdentifier)
         var changed = false
         for identifier in identifiers where existing.contains(identifier) == false {
-            let object = try gateway.make(SugarWorkshopEntityName.achievementUnlock)
-            object.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-            object.setValue(identifier, forKey: SugarWorkshopRecordKey.achievementIdentifier)
-            object.setValue(Date(), forKey: SugarWorkshopRecordKey.createdAt)
+            let object = try gateway.make(SugarWorkshopPersistenceCatalogName.achievementUnlock)
+            object.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+            object.setValue(identifier, forKey: SugarWorkshopPersistenceAttributeKey.achievementIdentifier)
+            object.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
             changed = true
         }
         if changed { try gateway.save() }
@@ -249,17 +249,17 @@ final class SugarWorkshopAchievementRepository {
 }
 
 final class SugarWorkshopIngredientTallyRepository {
-    private let gateway: SugarWorkshopManagedRecordGateway
+    private let gateway: SugarWorkshopManagedPersistenceGateway
 
-    init(gateway: SugarWorkshopManagedRecordGateway) { self.gateway = gateway }
+    init(gateway: SugarWorkshopManagedPersistenceGateway) { self.gateway = gateway }
 
-    func all() throws -> [SugarWorkshopIngredientTallyRecord] {
-        try gateway.fetchAll(SugarWorkshopEntityName.ingredientTally).compactMap { object in
-            guard let id = SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) else { return nil }
-            return SugarWorkshopIngredientTallyRecord(
+    func all() throws -> [SugarWorkshopStoredIngredientCollectionTally] {
+        try gateway.fetchAll(SugarWorkshopPersistenceCatalogName.ingredientTally).compactMap { object in
+            guard let id = SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) else { return nil }
+            return SugarWorkshopStoredIngredientCollectionTally(
                 id: id,
-                ingredientRaw: SugarWorkshopRecordReading.text(object, SugarWorkshopRecordKey.ingredientRaw),
-                collectedCount: SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.collectedCount)
+                ingredientRaw: SugarWorkshopManagedAttributeReading.text(object, SugarWorkshopPersistenceAttributeKey.ingredientRaw),
+                collectedCount: SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.collectedCount)
             )
         }
     }
@@ -267,16 +267,16 @@ final class SugarWorkshopIngredientTallyRepository {
     func add(counts: [String: Int]) throws {
         guard counts.isEmpty == false else { return }
         for (raw, amount) in counts where amount > 0 {
-            let object = try gateway.fetchString(SugarWorkshopEntityName.ingredientTally, key: SugarWorkshopRecordKey.ingredientRaw, value: raw)
-                ?? gateway.make(SugarWorkshopEntityName.ingredientTally)
-            if SugarWorkshopRecordReading.uuid(object, SugarWorkshopRecordKey.identifier) == nil {
-                object.setValue(UUID(), forKey: SugarWorkshopRecordKey.identifier)
-                object.setValue(Date(), forKey: SugarWorkshopRecordKey.createdAt)
+            let object = try gateway.fetchString(SugarWorkshopPersistenceCatalogName.ingredientTally, key: SugarWorkshopPersistenceAttributeKey.ingredientRaw, value: raw)
+                ?? gateway.make(SugarWorkshopPersistenceCatalogName.ingredientTally)
+            if SugarWorkshopManagedAttributeReading.uuid(object, SugarWorkshopPersistenceAttributeKey.identifier) == nil {
+                object.setValue(UUID(), forKey: SugarWorkshopPersistenceAttributeKey.identifier)
+                object.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.createdAt)
             }
-            object.setValue(raw, forKey: SugarWorkshopRecordKey.ingredientRaw)
-            let current = SugarWorkshopRecordReading.integer(object, SugarWorkshopRecordKey.collectedCount)
-            object.setValue(Int32(current + amount), forKey: SugarWorkshopRecordKey.collectedCount)
-            object.setValue(Date(), forKey: SugarWorkshopRecordKey.updatedAt)
+            object.setValue(raw, forKey: SugarWorkshopPersistenceAttributeKey.ingredientRaw)
+            let current = SugarWorkshopManagedAttributeReading.integer(object, SugarWorkshopPersistenceAttributeKey.collectedCount)
+            object.setValue(Int32(current + amount), forKey: SugarWorkshopPersistenceAttributeKey.collectedCount)
+            object.setValue(Date(), forKey: SugarWorkshopPersistenceAttributeKey.updatedAt)
         }
         try gateway.save()
     }

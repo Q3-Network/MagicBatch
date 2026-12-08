@@ -2,11 +2,11 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopLevelMapPresenter: ObservableObject {
-    @Published var levels: [SugarWorkshopLevelProgressRecord] = []
+    @Published var levels: [SugarWorkshopStoredLevelProgressEntry] = []
     @Published var chapter = 1
     @Published var notice = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         levels = (try? container.levels?.all()) ?? []
     }
 
@@ -14,7 +14,7 @@ final class SugarWorkshopLevelMapPresenter: ObservableObject {
         levels.first { $0.levelIdentifier == identifier }?.bestStars ?? 0
     }
 
-    func open(_ configuration: SugarWorkshopLevelConfiguration, state: SugarWorkshopApplicationState) {
+    func open(_ configuration: SugarWorkshopLevelConfiguration, state: SugarWorkshopLiveNavigationSession) {
         if SugarWorkshopProgressEngine.isLevelUnlocked(identifier: configuration.identifier, levels: levels) {
             notice = ""
             state.openLevel(configuration.identifier)
@@ -27,8 +27,8 @@ final class SugarWorkshopLevelMapPresenter: ObservableObject {
 }
 
 struct SugarWorkshopLevelMapScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopLevelMapPresenter()
 
     var body: some View {
@@ -42,7 +42,7 @@ struct SugarWorkshopLevelMapScreen: View {
 
 struct SugarWorkshopLevelMapBody: View {
     @ObservedObject var presenter: SugarWorkshopLevelMapPresenter
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.generous) {
@@ -52,6 +52,15 @@ struct SugarWorkshopLevelMapBody: View {
                 isSelected: { $0 == presenter.chapter },
                 onSelect: { presenter.chapter = $0 }
             )
+            if SugarWorkshopChapterLibrary.artworkName(for: presenter.chapter).isEmpty == false {
+                SugarWorkshopFittedCatalogImage(
+                    assetCatalogName: SugarWorkshopChapterLibrary.artworkName(for: presenter.chapter),
+                    height: 128,
+                    contentMode: .fill
+                )
+                .clipShape(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.card, style: .continuous))
+                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
+            }
             Text(SugarWorkshopChapterLibrary.blurb(for: presenter.chapter))
                 .font(SugarWorkshopTypography.bodyReading())
                 .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
@@ -141,7 +150,7 @@ struct SugarWorkshopLevelCardFace: View {
 }
 
 struct SugarWorkshopLevelIngredientCluster: View {
-    let kinds: [SugarWorkshopIngredientKind]
+    let kinds: [SugarWorkshopKitchenIngredientIdentity]
     let enabled: Bool
 
     var body: some View {

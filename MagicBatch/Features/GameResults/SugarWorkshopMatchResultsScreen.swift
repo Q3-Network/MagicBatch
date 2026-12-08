@@ -3,10 +3,10 @@ import Combine
 
 struct SugarWorkshopMatchResultsScreen: View {
     let levelIdentifier: Int
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var record: SugarWorkshopLevelProgressRecord?
+    @State private var record: SugarWorkshopStoredLevelProgressEntry?
 
     var body: some View {
         VStack(spacing: 0) {

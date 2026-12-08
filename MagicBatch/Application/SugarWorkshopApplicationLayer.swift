@@ -30,8 +30,8 @@ enum SugarWorkshopPrimarySection: Int, CaseIterable, Identifiable {
         }
     }
 
-    var assetCatalogName: String { "SugarWorkshopTab\(title)" }
-    var selectedAssetCatalogName: String { "SugarWorkshopTab\(title)Selected" }
+    var assetCatalogName: String { title }
+    var selectedAssetCatalogName: String { title }
 }
 
 enum SugarWorkshopDestination: Hashable {
@@ -46,7 +46,7 @@ enum SugarWorkshopDestination: Hashable {
     case achievementWall
 }
 
-enum SugarWorkshopSheet: Identifiable, Hashable {
+enum SugarWorkshopPresentedEditorSheet: Identifiable, Hashable {
     case recipeEditor(UUID?)
     case pantryEditor(UUID?)
     case shoppingBuilder
@@ -64,14 +64,14 @@ enum SugarWorkshopSheet: Identifiable, Hashable {
     }
 }
 
-final class SugarWorkshopApplicationState: ObservableObject {
+final class SugarWorkshopLiveNavigationSession: ObservableObject {
     @Published var section: SugarWorkshopPrimarySection = .workshop
     @Published var workshopPath: [SugarWorkshopDestination] = []
     @Published var playPath: [SugarWorkshopDestination] = []
     @Published var recipePath: [SugarWorkshopDestination] = []
     @Published var pantryPath: [SugarWorkshopDestination] = []
     @Published var progressPath: [SugarWorkshopDestination] = []
-    @Published var activeSheet: SugarWorkshopSheet?
+    @Published var activeSheet: SugarWorkshopPresentedEditorSheet?
     @Published var latestOutcome: SugarWorkshopMatchOutcome?
     @Published var failureMessage: String?
     @Published var hapticFeedbackEnabled = true
@@ -122,10 +122,10 @@ final class SugarWorkshopApplicationState: ObservableObject {
     }
 }
 
-final class SugarWorkshopDependencyContainer: ObservableObject {
+final class SugarWorkshopRuntimeDependencyGraph: ObservableObject {
     let preferences: SugarWorkshopPreferenceGateway
     let keyboardRelay: SugarWorkshopKeyboardHeightRelay
-    let applicationState: SugarWorkshopApplicationState
+    let applicationState: SugarWorkshopLiveNavigationSession
     let recorder = SugarWorkshopVictoryRecorder()
     let engine = SugarWorkshopGameEngine()
     private(set) var levels: SugarWorkshopLevelProgressRepository?
@@ -137,12 +137,12 @@ final class SugarWorkshopDependencyContainer: ObservableObject {
     private(set) var pantry: SugarWorkshopPantryRepository?
     private(set) var shopping: SugarWorkshopShoppingRepository?
     private(set) var photos: SugarWorkshopPhotoFileStore?
-    private var stack: SugarWorkshopCoreDataStack?
+    private var stack: SugarWorkshopOnDevicePersistenceStack?
 
     init() {
         preferences = SugarWorkshopPreferenceGateway()
         keyboardRelay = SugarWorkshopKeyboardHeightRelay()
-        applicationState = SugarWorkshopApplicationState()
+        applicationState = SugarWorkshopLiveNavigationSession()
         applicationState.hapticFeedbackEnabled = preferences.hapticFeedbackEnabled
         applicationState.calmAnimationEnabled = preferences.calmAnimationEnabled
         applicationState.workshopName = preferences.workshopDisplayName
@@ -151,9 +151,9 @@ final class SugarWorkshopDependencyContainer: ObservableObject {
 
     func loadPersistence() throws {
         if stack != nil { return }
-        let stack = try SugarWorkshopCoreDataStack()
+        let stack = try SugarWorkshopOnDevicePersistenceStack()
         let photos = try SugarWorkshopPhotoFileStore()
-        let gateway = SugarWorkshopManagedRecordGateway(stack: stack)
+        let gateway = SugarWorkshopManagedPersistenceGateway(stack: stack)
         self.stack = stack
         self.photos = photos
         levels = SugarWorkshopLevelProgressRepository(gateway: gateway)
@@ -198,13 +198,13 @@ final class SugarWorkshopLaunchPresenter: ObservableObject {
     @Published var failure = ""
     private var started = false
 
-    func start(container: SugarWorkshopDependencyContainer) {
+    func start(container: SugarWorkshopRuntimeDependencyGraph) {
         guard started == false else { return }
         started = true
         Task { await run(container) }
     }
 
-    func retry(container: SugarWorkshopDependencyContainer) {
+    func retry(container: SugarWorkshopRuntimeDependencyGraph) {
         failure = ""
         percent = 0
         Task { await run(container) }
@@ -214,7 +214,7 @@ final class SugarWorkshopLaunchPresenter: ObservableObject {
         phase = .ready
     }
 
-    private func run(_ container: SugarWorkshopDependencyContainer) async {
+    private func run(_ container: SugarWorkshopRuntimeDependencyGraph) async {
         percent = 12
         try? await Task.sleep(nanoseconds: 140_000_000)
         do {

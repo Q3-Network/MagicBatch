@@ -7,8 +7,8 @@ struct SugarWorkshopCameraCaptureBridge: UIViewControllerRepresentable {
     var onImage: (Data) -> Void
     var onCancel: () -> Void
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onImage: onImage, onCancel: onCancel)
+    func makeCoordinator() -> SugarWorkshopRecipeCameraCaptureCoordinator {
+        SugarWorkshopRecipeCameraCaptureCoordinator(onImage: onImage, onCancel: onCancel)
     }
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
@@ -20,7 +20,7 @@ struct SugarWorkshopCameraCaptureBridge: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
 
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    final class SugarWorkshopRecipeCameraCaptureCoordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
         var onImage: (Data) -> Void
         var onCancel: () -> Void
 
@@ -65,7 +65,7 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
     private var createdAt = Date()
     private var loaded = false
 
-    func load(_ container: SugarWorkshopDependencyContainer, id: UUID?) {
+    func load(_ container: SugarWorkshopRuntimeDependencyGraph, id: UUID?) {
         guard loaded == false else { return }
         loaded = true
         editing = id
@@ -98,7 +98,7 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
         failure = ""
     }
 
-    func save(_ container: SugarWorkshopDependencyContainer) {
+    func save(_ container: SugarWorkshopRuntimeDependencyGraph) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else {
             failure = "Give the recipe a name."
@@ -110,14 +110,14 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
         }
         do {
             let ingredientRecords = try ingredientRecords()
-            let stepRecords = steps.enumerated().compactMap { index, step -> SugarWorkshopPreparationStepRecord? in
+            let stepRecords = steps.enumerated().compactMap { index, step -> SugarWorkshopStoredPreparationStepLine? in
                 let text = step.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard text.isEmpty == false else { return nil }
-                return SugarWorkshopPreparationStepRecord(id: step.id, text: text, sortIndex: index)
+                return SugarWorkshopStoredPreparationStepLine(id: step.id, text: text, sortIndex: index)
             }
             let photoName = try storedPhotoName(container)
             let now = Date()
-            let recipe = SugarWorkshopRecipeRecord(
+            let recipe = SugarWorkshopStoredKitchenRecipeDocument(
                 id: editing ?? UUID(),
                 name: trimmed,
                 category: category,
@@ -141,21 +141,21 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
         }
     }
 
-    private func ingredientRecords() throws -> [SugarWorkshopRecipeIngredientRecord] {
-        var records: [SugarWorkshopRecipeIngredientRecord] = []
+    private func ingredientRecords() throws -> [SugarWorkshopStoredRecipeIngredientLine] {
+        var records: [SugarWorkshopStoredRecipeIngredientLine] = []
         for (index, draft) in ingredients.enumerated() {
             let ingredientName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
             if ingredientName.isEmpty { continue }
             guard let quantity = SugarWorkshopNumberParsing.finiteNonNegative(from: draft.quantityText) else {
                 throw SugarWorkshopEditorFailure.invalidQuantity(ingredientName)
             }
-            records.append(SugarWorkshopRecipeIngredientRecord(id: draft.id, name: ingredientName, quantity: quantity, unit: draft.unit, sortIndex: index))
+            records.append(SugarWorkshopStoredRecipeIngredientLine(id: draft.id, name: ingredientName, quantity: quantity, unit: draft.unit, sortIndex: index))
         }
         if records.isEmpty { throw SugarWorkshopEditorFailure.missingIngredient }
         return records
     }
 
-    private func storedPhotoName(_ container: SugarWorkshopDependencyContainer) throws -> String {
+    private func storedPhotoName(_ container: SugarWorkshopRuntimeDependencyGraph) throws -> String {
         guard let photoData, let photos = container.photos else { return existingPhoto }
         let name = try photos.saveJPEG(photoData)
         if existingPhoto.isEmpty == false && existingPhoto != name {
@@ -164,7 +164,7 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
         return name
     }
 
-    private func refresh(_ container: SugarWorkshopDependencyContainer) throws {
+    private func refresh(_ container: SugarWorkshopRuntimeDependencyGraph) throws {
         guard let achievements = container.achievements, let levels = container.levels, let orders = container.orders, let recipes = container.recipes, let pantry = container.pantry, let shopping = container.shopping else { return }
         try container.recorder.refreshAchievements(achievements: achievements, levels: levels, orders: orders, recipes: recipes, pantry: pantry, shopping: shopping, preferences: container.preferences)
     }
@@ -184,7 +184,7 @@ enum SugarWorkshopEditorFailure: LocalizedError {
 
 struct SugarWorkshopRecipeEditorScreen: View {
     let recipeIdentifier: UUID?
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @EnvironmentObject private var keyboardRelay: SugarWorkshopKeyboardHeightRelay
     @StateObject private var presenter = SugarWorkshopRecipeEditorPresenter()
 
@@ -214,7 +214,7 @@ struct SugarWorkshopRecipeEditorScreen: View {
 
 struct SugarWorkshopRecipeEditorForm: View {
     @ObservedObject var presenter: SugarWorkshopRecipeEditorPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
@@ -238,6 +238,7 @@ struct SugarWorkshopRecipeIdentityFields: View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
             SugarWorkshopTextWell(title: "Name", text: $presenter.name)
             SugarWorkshopChoiceChips(options: SugarWorkshopKitchenRecipeCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = $0 })
+                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
             SugarWorkshopQuantityStepper(title: "Servings", value: $presenter.servings, range: 1...200)
             SugarWorkshopQuantityStepper(title: "Preparation minutes", value: $presenter.preparation, range: 0...600)
             SugarWorkshopQuantityStepper(title: "Cooking minutes", value: $presenter.cooking, range: 0...600)
@@ -294,6 +295,7 @@ struct SugarWorkshopIngredientDraftRow: View {
             SugarWorkshopTextWell(title: "Ingredient", text: $draft.name)
             SugarWorkshopTextWell(title: "Quantity", text: $draft.quantityText)
             SugarWorkshopChoiceChips(options: SugarWorkshopMeasurementUnit.allCases, title: { $0.title }, isSelected: { $0 == draft.unit }, onSelect: { draft.unit = $0 })
+                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
         }
     }
 }

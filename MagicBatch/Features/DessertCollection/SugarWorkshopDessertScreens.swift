@@ -2,12 +2,12 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopDessertPresenter: ObservableObject {
-    @Published var unlocks: [SugarWorkshopDessertUnlockRecord] = []
-    @Published var history: [SugarWorkshopFulfilledOrderRecord] = []
+    @Published var unlocks: [SugarWorkshopStoredDessertUnlockEntry] = []
+    @Published var history: [SugarWorkshopStoredFulfilledOrderEntry] = []
     @Published var filter: SugarWorkshopFictionalDessertCategory?
     @Published var failure = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             unlocks = try container.orders?.allDesserts() ?? []
             history = try container.orders?.allOrders() ?? []
@@ -31,8 +31,8 @@ final class SugarWorkshopDessertPresenter: ObservableObject {
 }
 
 struct SugarWorkshopDessertAlbumScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopDessertPresenter()
 
     var body: some View {
@@ -45,7 +45,7 @@ struct SugarWorkshopDessertAlbumScreen: View {
 
 struct SugarWorkshopDessertAlbumBody: View {
     @ObservedObject var presenter: SugarWorkshopDessertPresenter
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
@@ -98,12 +98,12 @@ struct SugarWorkshopDessertTile: View {
     }
 }
 
-struct SugarWorkshopDessertDetailScreen: View {
+struct SugarWorkshopCollectedDessertReadingScreen: View {
     let dessertIdentifier: String
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
-    @State private var unlock: SugarWorkshopDessertUnlockRecord?
-    @State private var history: [SugarWorkshopFulfilledOrderRecord] = []
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
+    @State private var unlock: SugarWorkshopStoredDessertUnlockEntry?
+    @State private var history: [SugarWorkshopStoredFulfilledOrderEntry] = []
 
     var body: some View {
         SugarWorkshopScreenScaffold(title: dessert?.name ?? "Dessert", subtitle: dessert?.category.title, onBack: { applicationState.workshopPath.removeLast() }) {

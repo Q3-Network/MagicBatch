@@ -2,12 +2,12 @@ import SwiftUI
 import Combine
 
 @main
-struct MagicBatchApp: App {
-    @StateObject private var container = SugarWorkshopDependencyContainer()
+struct SugarWorkshopApplicationEntryPoint: App {
+    @StateObject private var container = SugarWorkshopRuntimeDependencyGraph()
 
     var body: some Scene {
         WindowGroup {
-            SugarWorkshopRootView()
+            SugarWorkshopLaunchFlowHost()
                 .environmentObject(container)
                 .environmentObject(container.applicationState)
                 .environmentObject(container.keyboardRelay)
@@ -17,16 +17,16 @@ struct MagicBatchApp: App {
     }
 }
 
-struct SugarWorkshopRootView: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+struct SugarWorkshopLaunchFlowHost: View {
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var launch = SugarWorkshopLaunchPresenter()
 
     var body: some View {
         launched
             .onAppear { launch.start(container: container) }
             .environment(\.sugarWorkshopCalmAnimation, applicationState.calmAnimationEnabled)
-            .animation(SugarWorkshopMotion.sheetAppearance, value: applicationState.activeSheet)
+            .animation(SugarWorkshopInterfaceMotionScale.sheetAppearance, value: applicationState.activeSheet)
     }
 
     @ViewBuilder
@@ -37,19 +37,19 @@ struct SugarWorkshopRootView: View {
         case .onboarding:
             SugarWorkshopOnboardingScreen(onFinished: launch.finishOnboarding)
         case .ready:
-            SugarWorkshopMainShell()
+            SugarWorkshopPrimarySectionShell()
         }
     }
 }
 
-struct SugarWorkshopMainShell: View {
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+struct SugarWorkshopPrimarySectionShell: View {
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(spacing: 0) {
             SugarWorkshopSectionHost(section: applicationState.section)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            SugarWorkshopTabBar(selection: $applicationState.section)
+            SugarWorkshopPrimarySectionTabBar(selection: $applicationState.section)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sugarWorkshopDismissKeyboardOnOutsideTap()
@@ -76,7 +76,7 @@ struct SugarWorkshopSectionHost: View {
 
 struct SugarWorkshopNavigationHost<Root: View>: View {
     let section: SugarWorkshopPrimarySection
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     private let root: Root
 
     init(section: SugarWorkshopPrimarySection, @ViewBuilder root: () -> Root) {
@@ -123,13 +123,13 @@ struct SugarWorkshopDestinationRouter: View {
         case .dessertAlbum:
             SugarWorkshopDessertAlbumScreen()
         case .dessertDetail(let identifier):
-            SugarWorkshopDessertDetailScreen(dessertIdentifier: identifier)
+            SugarWorkshopCollectedDessertReadingScreen(dessertIdentifier: identifier)
         case .recipeDetail(let identifier):
-            SugarWorkshopRecipeDetailScreen(recipeIdentifier: identifier)
+            SugarWorkshopSavedRecipeReadingScreen(recipeIdentifier: identifier)
         case .portionScaler(let identifier):
             SugarWorkshopPortionScreen(initialRecipeIdentifier: identifier)
         case .pantryDetail(let identifier):
-            SugarWorkshopPantryDetailScreen(itemIdentifier: identifier)
+            SugarWorkshopStoredPantryIngredientScreen(itemIdentifier: identifier)
         case .shoppingBoard:
             SugarWorkshopShoppingScreen()
         case .achievementWall:
@@ -139,8 +139,8 @@ struct SugarWorkshopDestinationRouter: View {
 }
 
 struct SugarWorkshopSheetHost: View {
-    let sheet: SugarWorkshopSheet
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    let sheet: SugarWorkshopPresentedEditorSheet
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @State private var showPrivacy = false
 
     var body: some View { hosted }
@@ -171,7 +171,7 @@ struct SugarWorkshopSheetHost: View {
     }
 }
 
-struct SugarWorkshopTabBar: View {
+struct SugarWorkshopPrimarySectionTabBar: View {
     @Binding var selection: SugarWorkshopPrimarySection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
@@ -179,14 +179,14 @@ struct SugarWorkshopTabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(SugarWorkshopPrimarySection.allCases) { section in
-                SugarWorkshopTabItem(section: section, isSelected: selection == section) {
-                    withAnimation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation)) {
+                SugarWorkshopPrimarySectionTabButton(section: section, isSelected: selection == section) {
+                    withAnimation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation)) {
                         selection = section
                     }
                 }
             }
         }
-        .padding(.horizontal, SugarWorkshopSpacing.compact)
+        .padding(.horizontal, SugarWorkshopSpacing.regular)
         .padding(.top, SugarWorkshopSpacing.compact)
         .padding(.bottom, SugarWorkshopSpacing.regular)
         .background {
@@ -197,29 +197,19 @@ struct SugarWorkshopTabBar: View {
     }
 
     private var tabBackground: some View {
-        RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.tabBar, style: .continuous)
-            .fill(SugarWorkshopSemanticColor.tabBarSurface)
-            .overlay(tabArtwork)
-            .padding(.horizontal, SugarWorkshopSpacing.compact)
-    }
-
-    @ViewBuilder
-    private var tabArtwork: some View {
-        if SugarWorkshopAssetProvider.bundledImage(named: "SugarWorkshopTabBarBackground") != nil {
-            SugarWorkshopAssetSlot(
-                assetCatalogName: "SugarWorkshopTabBarBackground",
-                emojiFallback: "",
-                width: 280,
-                height: SugarWorkshopSpacing.tabBarHeight,
-                contentMode: .fill
-            )
-            .clipShape(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.tabBar, style: .continuous))
-            .allowsHitTesting(false)
-        }
+        SugarWorkshopCatalogPlate(
+            assetCatalogName: "Tab Bar Background",
+            fallback: SugarWorkshopSemanticColor.tabBarSurface,
+            topFraction: 0.34,
+            bottomFraction: 0.34,
+            sideFraction: 0.16
+        )
+        .padding(.horizontal, SugarWorkshopSpacing.tiny)
+        .allowsHitTesting(false)
     }
 }
 
-struct SugarWorkshopTabItem: View {
+struct SugarWorkshopPrimarySectionTabButton: View {
     let section: SugarWorkshopPrimarySection
     let isSelected: Bool
     let action: () -> Void
@@ -237,6 +227,8 @@ struct SugarWorkshopTabItem: View {
                 Text(section.title)
                     .font(SugarWorkshopTypography.captionQuiet())
                     .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, SugarWorkshopSpacing.tiny)
@@ -245,7 +237,7 @@ struct SugarWorkshopTabItem: View {
                     .fill(isSelected ? SugarWorkshopSemanticColor.selectedTab : Color.clear)
             )
         }
-        .buttonStyle(SugarWorkshopTabItemPressStyle())
+        .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
         .accessibilityLabel(section.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

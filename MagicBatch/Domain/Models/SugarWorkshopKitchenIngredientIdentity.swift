@@ -14,7 +14,7 @@ enum SugarWorkshopIngredientCategory: String, Codable, CaseIterable {
     }
 }
 
-enum SugarWorkshopIngredientKind: String, Codable, CaseIterable, Identifiable {
+enum SugarWorkshopKitchenIngredientIdentity: String, Codable, CaseIterable, Identifiable {
     case strawberry
     case cherry
     case blueberry
@@ -121,7 +121,22 @@ enum SugarWorkshopIngredientKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var assetCatalogName: String { "SugarWorkshopIngredient\(displayName)" }
+    var assetCatalogName: String {
+        switch self {
+        case .strawberry: return "Strawberry"
+        case .cherry: return "Cherry"
+        case .blueberry: return "Blueberry"
+        case .grapes: return "Grapes"
+        case .lemon: return "Lemon"
+        case .orange: return "Orange"
+        case .candy: return "Candy"
+        case .lollipop: return "Lollipop"
+        case .chocolate: return "Chocolate"
+        case .marshmallow: return "Marshmallow"
+        case .raspberry, .peach, .pineapple, .kiwi, .caramel, .cookie, .cream, .honey, .vanilla, .mint, .coconut, .nuts:
+            return "SugarWorkshopIngredient\(displayName)"
+        }
+    }
 
     var category: SugarWorkshopIngredientCategory {
         switch self {

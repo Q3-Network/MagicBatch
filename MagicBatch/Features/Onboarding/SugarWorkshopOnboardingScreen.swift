@@ -3,7 +3,7 @@ import Combine
 
 struct SugarWorkshopOnboardingScreen: View {
     var onFinished: () -> Void
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
@@ -22,7 +22,7 @@ struct SugarWorkshopOnboardingScreen: View {
                 onSkip: { presenter.skip(container: container, onFinished: onFinished) }
             )
         }
-        .animation(SugarWorkshopMotion.resolved(SugarWorkshopMotion.onboardingStep, reduceMotion: reduceMotion, calm: calmAnimation), value: presenter.step)
+        .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.onboardingStep, reduceMotion: reduceMotion, calm: calmAnimation), value: presenter.step)
         .sugarWorkshopScreenBackground()
         .sugarWorkshopDismissKeyboardOnOutsideTap()
     }
@@ -54,7 +54,7 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
         return SugarWorkshopNumberParsing.finiteNonNegative(from: stapleQuantity) != nil
     }
 
-    func finish(container: SugarWorkshopDependencyContainer, onFinished: () -> Void) {
+    func finish(container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
         let name = workshopName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.isEmpty == false, stapleIsValid else {
             failure = "Name your workshop to continue."
@@ -63,13 +63,13 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
         commit(name: name, container: container, onFinished: onFinished)
     }
 
-    func skip(container: SugarWorkshopDependencyContainer, onFinished: () -> Void) {
+    func skip(container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
         let typed = workshopName.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = typed.isEmpty ? container.preferences.workshopDisplayName : typed
         commit(name: name, container: container, onFinished: onFinished)
     }
 
-    private func commit(name: String, container: SugarWorkshopDependencyContainer, onFinished: () -> Void) {
+    private func commit(name: String, container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
         do {
             container.preferences.workshopDisplayName = name
             container.preferences.favoriteCategory = favorite
@@ -96,7 +96,7 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
         let existing = try pantry.all()
         if existing.contains(where: { SugarWorkshopInventoryEngine.namesMatch($0.name, name) }) { return }
         let now = Date()
-        try pantry.save(SugarWorkshopPantryItemRecord(id: UUID(), name: name, category: .other, quantity: quantity, unit: stapleUnit, lowStockThreshold: 1, purchaseDate: nil, expirationDate: nil, notes: "", createdAt: now, updatedAt: now))
+        try pantry.save(SugarWorkshopStoredPantryIngredientEntry(id: UUID(), name: name, category: .other, quantity: quantity, unit: stapleUnit, lowStockThreshold: 1, purchaseDate: nil, expirationDate: nil, notes: "", createdAt: now, updatedAt: now))
     }
 }
 
@@ -123,7 +123,11 @@ struct SugarWorkshopOnboardingPage: View {
     }
 
     private var mark: some View {
-        SugarWorkshopAssetSlot(assetCatalogName: artworkName, emojiFallback: emoji, width: 96, height: 96)
+        SugarWorkshopFittedCatalogImage(
+            assetCatalogName: artworkName,
+            height: verticalSizeClass == .compact ? 88 : 148,
+            emojiFallback: emoji
+        )
     }
 
     private var copy: some View {
@@ -138,6 +142,7 @@ struct SugarWorkshopOnboardingPage: View {
 
     private var favoritePicker: some View {
         SugarWorkshopChoiceChips(options: SugarWorkshopFictionalDessertCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.favorite }, onSelect: { presenter.favorite = $0 })
+            .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
     }
 
     private var nameFields: some View {
@@ -146,6 +151,7 @@ struct SugarWorkshopOnboardingPage: View {
             SugarWorkshopTextWell(title: "A staple you already have", text: $presenter.stapleName)
             SugarWorkshopTextWell(title: "Quantity", text: $presenter.stapleQuantity)
             SugarWorkshopChoiceChips(options: SugarWorkshopMeasurementUnit.allCases, title: { $0.title }, isSelected: { $0 == presenter.stapleUnit }, onSelect: { presenter.stapleUnit = $0 })
+                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
         }
     }
 
@@ -178,10 +184,10 @@ struct SugarWorkshopOnboardingPage: View {
 
     private var artworkName: String {
         switch step {
-        case 0: return "SugarWorkshopOnboardingChain"
-        case 1: return "SugarWorkshopOnboardingRecipes"
-        case 2: return "SugarWorkshopOnboardingTaste"
-        default: return "SugarWorkshopOnboardingName"
+        case 0: return "Ingredient Chain"
+        case 1: return "Recipe Collection"
+        case 2: return "Dessert Workshop"
+        default: return "Splash Screen"
         }
     }
 }

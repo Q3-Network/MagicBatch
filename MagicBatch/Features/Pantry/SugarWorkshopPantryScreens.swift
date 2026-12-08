@@ -2,12 +2,12 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopPantryPresenter: ObservableObject {
-    @Published var items: [SugarWorkshopPantryItemRecord] = []
+    @Published var items: [SugarWorkshopStoredPantryIngredientEntry] = []
     @Published var query = ""
     @Published var category: SugarWorkshopPantryCategory?
     @Published var failure = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             items = try container.pantry?.all() ?? []
             failure = ""
@@ -16,7 +16,7 @@ final class SugarWorkshopPantryPresenter: ObservableObject {
         }
     }
 
-    var visible: [SugarWorkshopPantryItemRecord] {
+    var visible: [SugarWorkshopStoredPantryIngredientEntry] {
         items.filter { item in
             let matchesQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || item.name.localizedCaseInsensitiveContains(query)
             let matchesCategory = category == nil || item.category == category
@@ -24,7 +24,7 @@ final class SugarWorkshopPantryPresenter: ObservableObject {
         }
     }
 
-    func grouped() -> [(String, [SugarWorkshopPantryItemRecord])] {
+    func grouped() -> [(String, [SugarWorkshopStoredPantryIngredientEntry])] {
         let order = ["Expired", "Within three days", "Within a week", "Later", "No date"]
         let groups = Dictionary(grouping: visible) { SugarWorkshopInventoryEngine.expirationBand(for: $0.expirationDate) }
         return order.compactMap { key in
@@ -35,8 +35,8 @@ final class SugarWorkshopPantryPresenter: ObservableObject {
 }
 
 struct SugarWorkshopPantryScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopPantryPresenter()
 
     var body: some View {
@@ -50,10 +50,12 @@ struct SugarWorkshopPantryScreen: View {
 
 struct SugarWorkshopPantryBody: View {
     @ObservedObject var presenter: SugarWorkshopPantryPresenter
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
+            SugarWorkshopFittedCatalogImage(assetCatalogName: "Ingredient Pantry", height: 112)
+                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopTextWell(title: "Search pantry", text: $presenter.query).padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopChoiceChips(options: SugarWorkshopPantryCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = presenter.category == $0 ? nil : $0 })
             SugarWorkshopSecondaryButton(title: "Add ingredient") { applicationState.activeSheet = .pantryEditor(nil) }
@@ -91,8 +93,8 @@ struct SugarWorkshopPantryBody: View {
 
 struct SugarWorkshopPantryBand: View {
     let title: String
-    let items: [SugarWorkshopPantryItemRecord]
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    let items: [SugarWorkshopStoredPantryIngredientEntry]
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -119,7 +121,7 @@ struct SugarWorkshopPantryBand: View {
 }
 
 struct SugarWorkshopPantryRow: View {
-    let item: SugarWorkshopPantryItemRecord
+    let item: SugarWorkshopStoredPantryIngredientEntry
 
     var body: some View {
         HStack {
@@ -138,11 +140,11 @@ struct SugarWorkshopPantryRow: View {
     }
 }
 
-struct SugarWorkshopPantryDetailScreen: View {
+struct SugarWorkshopStoredPantryIngredientScreen: View {
     let itemIdentifier: UUID
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
-    @State private var item: SugarWorkshopPantryItemRecord?
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
+    @State private var item: SugarWorkshopStoredPantryIngredientEntry?
     @State private var comparisons: [SugarWorkshopPantryComparison] = []
     @State private var confirmDelete = false
     @State private var failure = ""
@@ -242,7 +244,7 @@ final class SugarWorkshopPantryEditorPresenter: ObservableObject {
     private var createdAt = Date()
     private var loaded = false
 
-    func load(_ container: SugarWorkshopDependencyContainer, id: UUID?) {
+    func load(_ container: SugarWorkshopRuntimeDependencyGraph, id: UUID?) {
         guard loaded == false else { return }
         loaded = true
         editing = id
@@ -258,7 +260,7 @@ final class SugarWorkshopPantryEditorPresenter: ObservableObject {
         createdAt = item.createdAt
     }
 
-    func save(_ container: SugarWorkshopDependencyContainer) {
+    func save(_ container: SugarWorkshopRuntimeDependencyGraph) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { failure = "Name the ingredient."; return }
         guard let quantity = SugarWorkshopNumberParsing.finiteNonNegative(from: quantityText), let threshold = SugarWorkshopNumberParsing.finiteNonNegative(from: thresholdText) else {
@@ -267,7 +269,7 @@ final class SugarWorkshopPantryEditorPresenter: ObservableObject {
         }
         guard let pantry = container.pantry else { return }
         do {
-            let item = SugarWorkshopPantryItemRecord(id: editing ?? UUID(), name: trimmed, category: category, quantity: quantity, unit: unit, lowStockThreshold: threshold, purchaseDate: purchase, expirationDate: expiration, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), createdAt: createdAt, updatedAt: Date())
+            let item = SugarWorkshopStoredPantryIngredientEntry(id: editing ?? UUID(), name: trimmed, category: category, quantity: quantity, unit: unit, lowStockThreshold: threshold, purchaseDate: purchase, expirationDate: expiration, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), createdAt: createdAt, updatedAt: Date())
             try pantry.save(item)
             if let achievements = container.achievements, let levels = container.levels, let orders = container.orders, let recipes = container.recipes, let shopping = container.shopping {
                 try container.recorder.refreshAchievements(achievements: achievements, levels: levels, orders: orders, recipes: recipes, pantry: pantry, shopping: shopping, preferences: container.preferences)
@@ -282,7 +284,7 @@ final class SugarWorkshopPantryEditorPresenter: ObservableObject {
 
 struct SugarWorkshopPantryEditorScreen: View {
     let itemIdentifier: UUID?
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @EnvironmentObject private var keyboardRelay: SugarWorkshopKeyboardHeightRelay
     @StateObject private var presenter = SugarWorkshopPantryEditorPresenter()
 
@@ -296,14 +298,16 @@ struct SugarWorkshopPantryEditorScreen: View {
 
 struct SugarWorkshopPantryEditorForm: View {
     @ObservedObject var presenter: SugarWorkshopPantryEditorPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
             SugarWorkshopTextWell(title: "Name", text: $presenter.name)
             SugarWorkshopChoiceChips(options: SugarWorkshopPantryCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = $0 })
+                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
             SugarWorkshopTextWell(title: "Quantity", text: $presenter.quantityText)
             SugarWorkshopChoiceChips(options: SugarWorkshopMeasurementUnit.allCases, title: { $0.title }, isSelected: { $0 == presenter.unit }, onSelect: { presenter.unit = $0 })
+                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
             SugarWorkshopTextWell(title: "Low stock threshold", text: $presenter.thresholdText)
             SugarWorkshopCalendarDaySelector(title: "Purchase date", date: $presenter.purchase)
             SugarWorkshopCalendarDaySelector(title: "Expiration date", date: $presenter.expiration)

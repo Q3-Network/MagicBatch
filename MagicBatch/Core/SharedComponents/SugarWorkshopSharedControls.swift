@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UIKit
 
 struct SugarWorkshopFixedHeader<Trailing: View>: View {
     let title: String
@@ -119,7 +120,7 @@ struct SugarWorkshopPrimaryButton: View {
     let title: String
     var isEnabled: Bool = true
     let action: () -> Void
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         Button(action: {
@@ -128,12 +129,17 @@ struct SugarWorkshopPrimaryButton: View {
         }) {
             Text(title)
                 .font(SugarWorkshopTypography.buttonLabel())
-                .foregroundStyle(SugarWorkshopSemanticColor.buttonLabel)
+                .foregroundStyle(SugarWorkshopAssetProvider.bundledImage(named: "Primary Button") == nil ? SugarWorkshopSemanticColor.buttonLabel : SugarWorkshopSemanticColor.primaryText)
                 .frame(maxWidth: .infinity)
                 .frame(height: SugarWorkshopSpacing.buttonHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous)
-                        .fill(SugarWorkshopSemanticColor.primaryAction)
+                    SugarWorkshopCatalogPlate(
+                        assetCatalogName: "Primary Button",
+                        fallback: SugarWorkshopSemanticColor.primaryAction,
+                        topFraction: 0.26,
+                        bottomFraction: 0.16,
+                        sideFraction: 0.18
+                    )
                 )
                 .sugarWorkshopSoftLift()
         }
@@ -155,8 +161,13 @@ struct SugarWorkshopSecondaryButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: SugarWorkshopSpacing.buttonHeight)
                 .background(
-                    RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous)
-                        .fill(SugarWorkshopSemanticColor.secondaryAction)
+                    SugarWorkshopCatalogPlate(
+                        assetCatalogName: "Secondary Button",
+                        fallback: SugarWorkshopSemanticColor.secondaryAction,
+                        topFraction: 0.3,
+                        bottomFraction: 0.3,
+                        sideFraction: 0.2
+                    )
                 )
         }
         .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
@@ -214,14 +225,14 @@ struct SugarWorkshopLoadingIndicator: View {
 
     var body: some View {
         SugarWorkshopAssetSlot(
-            assetCatalogName: "SugarWorkshopLoadingMark",
+            assetCatalogName: "Splash Screen",
             emojiFallback: "🍰",
             width: 36,
             height: 36
         )
         .rotationEffect(reduceMotion || calmAnimation ? .zero : .degrees(spinning ? 360 : 0))
         .animation(
-            SugarWorkshopMotion.resolved(
+            SugarWorkshopInterfaceMotionScale.resolved(
                 .linear(duration: 1.2).repeatForever(autoreverses: false),
                 reduceMotion: reduceMotion,
                 calm: calmAnimation
@@ -292,10 +303,15 @@ struct SugarWorkshopConfirmationOverlay: View {
             SugarWorkshopPrimaryButton(title: confirmTitle, action: onConfirm)
             SugarWorkshopSecondaryButton(title: "Cancel", action: onCancel)
         }
-        .padding(SugarWorkshopSpacing.generous)
+        .padding(SugarWorkshopSpacing.expansive)
         .background(
-            RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.sheet, style: .continuous)
-                .fill(SugarWorkshopSemanticColor.screenBackground)
+            SugarWorkshopCatalogPlate(
+                assetCatalogName: "Popup Frame",
+                fallback: SugarWorkshopSemanticColor.screenBackground,
+                topFraction: 0.18,
+                bottomFraction: 0.16,
+                sideFraction: 0.12
+            )
         )
         .padding(SugarWorkshopSpacing.comfortable)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

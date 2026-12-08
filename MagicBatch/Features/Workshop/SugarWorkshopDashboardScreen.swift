@@ -2,17 +2,17 @@ import SwiftUI
 import Combine
 
 final class SugarWorkshopWorkshopPresenter: ObservableObject {
-    @Published var levels: [SugarWorkshopLevelProgressRecord] = []
-    @Published var orders: [SugarWorkshopFulfilledOrderRecord] = []
-    @Published var desserts: [SugarWorkshopDessertUnlockRecord] = []
-    @Published var recipes: [SugarWorkshopRecipeRecord] = []
-    @Published var pantry: [SugarWorkshopPantryItemRecord] = []
-    @Published var lists: [SugarWorkshopShoppingListRecord] = []
-    @Published var achievements: [SugarWorkshopAchievementUnlockRecord] = []
+    @Published var levels: [SugarWorkshopStoredLevelProgressEntry] = []
+    @Published var orders: [SugarWorkshopStoredFulfilledOrderEntry] = []
+    @Published var desserts: [SugarWorkshopStoredDessertUnlockEntry] = []
+    @Published var recipes: [SugarWorkshopStoredKitchenRecipeDocument] = []
+    @Published var pantry: [SugarWorkshopStoredPantryIngredientEntry] = []
+    @Published var lists: [SugarWorkshopStoredShoppingListDocument] = []
+    @Published var achievements: [SugarWorkshopStoredAchievementUnlockEntry] = []
     @Published var snapshot: SugarWorkshopGameSnapshot?
     @Published var failure = ""
 
-    func reload(_ container: SugarWorkshopDependencyContainer) {
+    func reload(_ container: SugarWorkshopRuntimeDependencyGraph) {
         do {
             levels = try container.levels?.all() ?? []
             orders = try container.orders?.allOrders() ?? []
@@ -39,7 +39,7 @@ final class SugarWorkshopWorkshopPresenter: ObservableObject {
         lists.first(where: { $0.isCompleted == false })?.items.filter { $0.isPurchased == false }.count ?? 0
     }
 
-    func continuePlay(_ container: SugarWorkshopDependencyContainer) {
+    func continuePlay(_ container: SugarWorkshopRuntimeDependencyGraph) {
         if let snapshot, snapshot.status == .playing {
             container.applicationState.openLevel(snapshot.levelIdentifier)
             return
@@ -49,8 +49,8 @@ final class SugarWorkshopWorkshopPresenter: ObservableObject {
 }
 
 struct SugarWorkshopDashboardScreen: View {
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @StateObject private var presenter = SugarWorkshopWorkshopPresenter()
 
     var body: some View {
@@ -64,11 +64,13 @@ struct SugarWorkshopDashboardScreen: View {
 
 struct SugarWorkshopDashboardBody: View {
     @ObservedObject var presenter: SugarWorkshopWorkshopPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.generous) {
+            SugarWorkshopFittedCatalogImage(assetCatalogName: "Dessert Workshop", height: 120)
+                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopDashboardActions(presenter: presenter)
             SugarWorkshopStatMosaic(presenter: presenter)
             SugarWorkshopRecipeStrip(recipes: Array(presenter.recipes.prefix(4)))
@@ -85,8 +87,8 @@ struct SugarWorkshopDashboardBody: View {
 
 struct SugarWorkshopDashboardActions: View {
     @ObservedObject var presenter: SugarWorkshopWorkshopPresenter
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(spacing: SugarWorkshopSpacing.regular) {
@@ -95,8 +97,15 @@ struct SugarWorkshopDashboardActions: View {
                     .font(SugarWorkshopTypography.titleCard())
                     .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
                 Spacer()
-                Button("Settings") { applicationState.activeSheet = .settings }
-                    .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
+                Button(action: { applicationState.activeSheet = .settings }) {
+                    Text("Settings")
+                        .font(SugarWorkshopTypography.labelCompact())
+                        .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                        .padding(.horizontal, SugarWorkshopSpacing.regular)
+                        .frame(height: 36)
+                        .sugarWorkshopRestAffordance(fill: SugarWorkshopSemanticColor.raisedSurface, radius: SugarWorkshopCornerRadius.chip)
+                }
+                .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
             }
             SugarWorkshopPrimaryButton(title: "Continue Playing") { presenter.continuePlay(container) }
             HStack(spacing: SugarWorkshopSpacing.compact) {
@@ -115,7 +124,7 @@ struct SugarWorkshopDashboardActions: View {
 
 struct SugarWorkshopStatMosaic: View {
     @ObservedObject var presenter: SugarWorkshopWorkshopPresenter
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(spacing: SugarWorkshopSpacing.regular) {
@@ -154,8 +163,8 @@ struct SugarWorkshopStatTile: View {
 }
 
 struct SugarWorkshopRecipeStrip: View {
-    let recipes: [SugarWorkshopRecipeRecord]
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    let recipes: [SugarWorkshopStoredKitchenRecipeDocument]
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -167,14 +176,15 @@ struct SugarWorkshopRecipeStrip: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: SugarWorkshopSpacing.regular) {
+                        Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
                         ForEach(recipes) { recipe in
                             Button(action: { applicationState.openRecipe(recipe.id) }) {
                                 SugarWorkshopRecipeMiniCard(recipe: recipe)
                             }
                             .buttonStyle(SugarWorkshopCardPressButtonStyle())
                         }
+                        Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
                     }
-                    .padding(.horizontal, SugarWorkshopSpacing.comfortable)
                 }
             }
         }
@@ -182,7 +192,7 @@ struct SugarWorkshopRecipeStrip: View {
 }
 
 struct SugarWorkshopRecipeMiniCard: View {
-    let recipe: SugarWorkshopRecipeRecord
+    let recipe: SugarWorkshopStoredKitchenRecipeDocument
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -197,8 +207,8 @@ struct SugarWorkshopRecipeMiniCard: View {
 }
 
 struct SugarWorkshopPantryStrip: View {
-    let items: [SugarWorkshopPantryItemRecord]
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    let items: [SugarWorkshopStoredPantryIngredientEntry]
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -220,7 +230,7 @@ struct SugarWorkshopPantryStrip: View {
 
 struct SugarWorkshopShoppingStrip: View {
     let count: Int
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -241,8 +251,8 @@ struct SugarWorkshopShoppingStrip: View {
 }
 
 struct SugarWorkshopAchievementStrip: View {
-    let records: [SugarWorkshopAchievementUnlockRecord]
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    let records: [SugarWorkshopStoredAchievementUnlockEntry]
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
@@ -289,9 +299,20 @@ struct SugarWorkshopInlineEmpty: View {
                 Text(actionTitle)
                     .font(SugarWorkshopTypography.buttonLabel())
                     .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .frame(height: SugarWorkshopSpacing.buttonHeight)
-                    .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous).fill(SugarWorkshopSemanticColor.accent))
+                    .background(
+                        SugarWorkshopCatalogPlate(
+                            assetCatalogName: "Primary Button",
+                            fallback: SugarWorkshopSemanticColor.accent,
+                            topFraction: 0.26,
+                            bottomFraction: 0.16,
+                            sideFraction: 0.18
+                        )
+                    )
             }
             .buttonStyle(SugarWorkshopEmptyCallPressStyle())
         }

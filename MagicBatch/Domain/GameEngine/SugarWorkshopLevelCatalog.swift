@@ -153,23 +153,23 @@ enum SugarWorkshopLevelCatalog {
         return nil
     }
 
-    private static func ingredientPool(chapter: Int, step: Int) -> [SugarWorkshopIngredientKind] {
+    private static func ingredientPool(chapter: Int, step: Int) -> [SugarWorkshopKitchenIngredientIdentity] {
         switch chapter {
         case 1:
-            var pool: [SugarWorkshopIngredientKind] = [.strawberry, .cherry, .blueberry, .cream]
+            var pool: [SugarWorkshopKitchenIngredientIdentity] = [.strawberry, .cherry, .blueberry, .cream]
             if step > 3 { pool.append(.lemon) }
             if step > 6 { pool.append(.peach) }
             if step > 8 { pool.append(.orange) }
             return pool
         case 2:
-            var pool: [SugarWorkshopIngredientKind] = [.candy, .lollipop, .chocolate, .cookie, .strawberry, .cream]
+            var pool: [SugarWorkshopKitchenIngredientIdentity] = [.candy, .lollipop, .chocolate, .cookie, .strawberry, .cream]
             if step > 4 { pool.append(.caramel) }
             if step > 7 { pool.append(.marshmallow) }
             return pool
         case 3:
             return [.chocolate, .caramel, .cookie, .candy, .cream, .honey, .strawberry, .nuts]
         case 4:
-            var pool: [SugarWorkshopIngredientKind] = [.strawberry, .blueberry, .raspberry, .cherry, .cream, .honey]
+            var pool: [SugarWorkshopKitchenIngredientIdentity] = [.strawberry, .blueberry, .raspberry, .cherry, .cream, .honey]
             if step > 3 { pool.append(.grapes) }
             if step > 6 { pool.append(.mint) }
             return pool
@@ -180,9 +180,9 @@ enum SugarWorkshopLevelCatalog {
         }
     }
 
-    private static func sequence(pool: [SugarWorkshopIngredientKind], length: Int, salt: Int) -> [SugarWorkshopIngredientKind] {
+    private static func sequence(pool: [SugarWorkshopKitchenIngredientIdentity], length: Int, salt: Int) -> [SugarWorkshopKitchenIngredientIdentity] {
         guard pool.isEmpty == false else { return Array(repeating: .strawberry, count: max(length, 1)) }
-        var result: [SugarWorkshopIngredientKind] = []
+        var result: [SugarWorkshopKitchenIngredientIdentity] = []
         for offset in 0..<length {
             result.append(pool[(salt + offset * 2 + 1) % pool.count])
         }
@@ -192,7 +192,7 @@ enum SugarWorkshopLevelCatalog {
         return result
     }
 
-    private static func rotateDistinct(_ sequence: [SugarWorkshopIngredientKind], pool: [SugarWorkshopIngredientKind]) -> [SugarWorkshopIngredientKind] {
+    private static func rotateDistinct(_ sequence: [SugarWorkshopKitchenIngredientIdentity], pool: [SugarWorkshopKitchenIngredientIdentity]) -> [SugarWorkshopKitchenIngredientIdentity] {
         guard sequence.isEmpty == false else { return sequence }
         var copy = sequence
         if let alternate = pool.first(where: { $0 != copy[0] }) {
@@ -214,7 +214,7 @@ enum SugarWorkshopLevelCatalog {
         return orderIndex == 0 ? pair.0 : pair.1
     }
 
-    private static func dessertName(sequence: [SugarWorkshopIngredientKind], category: SugarWorkshopFictionalDessertCategory, salt: Int) -> String {
+    private static func dessertName(sequence: [SugarWorkshopKitchenIngredientIdentity], category: SugarWorkshopFictionalDessertCategory, salt: Int) -> String {
         let adjectives = ["Golden", "Velvet", "Sunny", "Silky", "Royal", "Amber", "Cloud", "Crisp", "Bloom", "Honeyed"]
         let lead = sequence.first?.displayName ?? "Garden"
         let second = sequence.dropFirst().first?.displayName

@@ -100,7 +100,7 @@ enum SugarWorkshopMatchStatus: String, Codable {
 
 struct SugarWorkshopIngredientPayload: Codable, Equatable {
     var token: UUID
-    var kind: SugarWorkshopIngredientKind
+    var kind: SugarWorkshopKitchenIngredientIdentity
     var iceLayers: Int
     var wrapLayers: Int
     var isWildcard: Bool
@@ -108,39 +108,39 @@ struct SugarWorkshopIngredientPayload: Codable, Equatable {
     var isLocked: Bool { iceLayers > 0 || wrapLayers > 1 }
 }
 
-struct SugarWorkshopCellState: Codable, Equatable {
+struct SugarWorkshopMatchBoardCellCondition: Codable, Equatable {
     var payload: SugarWorkshopIngredientPayload?
     var chocolateDurability: Int
     var conveyorDirection: SugarWorkshopSlideDirection?
-    var transformationTarget: SugarWorkshopIngredientKind?
+    var transformationTarget: SugarWorkshopKitchenIngredientIdentity?
 
     var isChocolateBlock: Bool { chocolateDurability > 0 && payload == nil }
 
-    static func open() -> SugarWorkshopCellState {
-        SugarWorkshopCellState(payload: nil, chocolateDurability: 0, conveyorDirection: nil, transformationTarget: nil)
+    static func open() -> SugarWorkshopMatchBoardCellCondition {
+        SugarWorkshopMatchBoardCellCondition(payload: nil, chocolateDurability: 0, conveyorDirection: nil, transformationTarget: nil)
     }
 }
 
 struct SugarWorkshopOrderBlueprint: Equatable {
     var identifier: String
     var title: String
-    var sequence: [SugarWorkshopIngredientKind]
+    var sequence: [SugarWorkshopKitchenIngredientIdentity]
     var dessertIdentifier: String
     var dessertName: String
     var dessertCategory: SugarWorkshopFictionalDessertCategory
 }
 
-struct SugarWorkshopOrderState: Codable, Equatable, Identifiable {
+struct SugarWorkshopActiveDessertOrderProgress: Codable, Equatable, Identifiable {
     var identifier: String
     var title: String
-    var sequence: [SugarWorkshopIngredientKind]
+    var sequence: [SugarWorkshopKitchenIngredientIdentity]
     var dessertIdentifier: String
     var progressIndex: Int
     var isFulfilled: Bool
 
     var id: String { identifier }
 
-    var remaining: [SugarWorkshopIngredientKind] {
+    var remaining: [SugarWorkshopKitchenIngredientIdentity] {
         guard progressIndex < sequence.count else { return [] }
         return Array(sequence[progressIndex...])
     }
@@ -153,7 +153,7 @@ struct SugarWorkshopLevelConfiguration: Equatable, Identifiable {
     var chapterTitle: String
     var width: Int
     var height: Int
-    var ingredientPool: [SugarWorkshopIngredientKind]
+    var ingredientPool: [SugarWorkshopKitchenIngredientIdentity]
     var orders: [SugarWorkshopOrderBlueprint]
     var moveLimit: Int
     var allowsDiagonal: Bool
@@ -180,13 +180,13 @@ struct SugarWorkshopGameSnapshot: Codable, Equatable {
     var levelIdentifier: Int
     var width: Int
     var height: Int
-    var cells: [SugarWorkshopCellState]
-    var orders: [SugarWorkshopOrderState]
+    var cells: [SugarWorkshopMatchBoardCellCondition]
+    var orders: [SugarWorkshopActiveDessertOrderProgress]
     var movesRemaining: Int
     var moveLimit: Int
     var score: Int
     var allowsDiagonal: Bool
-    var ingredientPool: [SugarWorkshopIngredientKind]
+    var ingredientPool: [SugarWorkshopKitchenIngredientIdentity]
     var status: SugarWorkshopMatchStatus
     var collectedKindCounts: [String: Int]
     var randomState: UInt64
@@ -222,7 +222,7 @@ struct SugarWorkshopDessertDefinition: Identifiable, Equatable {
     var identifier: String
     var name: String
     var category: SugarWorkshopFictionalDessertCategory
-    var sequence: [SugarWorkshopIngredientKind]
+    var sequence: [SugarWorkshopKitchenIngredientIdentity]
     var levelIdentifier: Int
     var assetCatalogName: String
     var emojiFallback: String
@@ -238,6 +238,16 @@ enum SugarWorkshopChapterLibrary {
         case 4: return "Berry Valley"
         case 5: return "Frozen Desserts"
         default: return "Dessert Kingdom"
+        }
+    }
+
+    static func artworkName(for chapter: Int) -> String {
+        switch chapter {
+        case 1: return "Fruit Garden"
+        case 2: return "Candy Kitchen"
+        case 4: return "Berry Orchard"
+        case 6: return "Dessert Kingdom"
+        default: return ""
         }
     }
 

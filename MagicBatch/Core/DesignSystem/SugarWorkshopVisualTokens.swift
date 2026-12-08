@@ -49,7 +49,7 @@ extension EnvironmentValues {
     }
 }
 
-enum SugarWorkshopMotion {
+enum SugarWorkshopInterfaceMotionScale {
     static let tabSelection = Animation.spring(response: 0.28, dampingFraction: 0.78)
     static let buttonPress = Animation.spring(response: 0.22, dampingFraction: 0.7)
     static let cardPress = Animation.spring(response: 0.26, dampingFraction: 0.74)

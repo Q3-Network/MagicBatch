@@ -112,7 +112,7 @@ struct SugarWorkshopPreparationStepDraft: Identifiable, Equatable {
     }
 }
 
-struct SugarWorkshopRecipeIngredientRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredRecipeIngredientLine: Identifiable, Equatable {
     var id: UUID
     var name: String
     var quantity: Double
@@ -120,13 +120,13 @@ struct SugarWorkshopRecipeIngredientRecord: Identifiable, Equatable {
     var sortIndex: Int
 }
 
-struct SugarWorkshopPreparationStepRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredPreparationStepLine: Identifiable, Equatable {
     var id: UUID
     var text: String
     var sortIndex: Int
 }
 
-struct SugarWorkshopRecipeRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredKitchenRecipeDocument: Identifiable, Equatable {
     var id: UUID
     var name: String
     var category: SugarWorkshopKitchenRecipeCategory
@@ -138,11 +138,11 @@ struct SugarWorkshopRecipeRecord: Identifiable, Equatable {
     var photoFileName: String
     var createdAt: Date
     var updatedAt: Date
-    var ingredients: [SugarWorkshopRecipeIngredientRecord]
-    var steps: [SugarWorkshopPreparationStepRecord]
+    var ingredients: [SugarWorkshopStoredRecipeIngredientLine]
+    var steps: [SugarWorkshopStoredPreparationStepLine]
 }
 
-struct SugarWorkshopPantryItemRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredPantryIngredientEntry: Identifiable, Equatable {
     var id: UUID
     var name: String
     var category: SugarWorkshopPantryCategory
@@ -158,7 +158,7 @@ struct SugarWorkshopPantryItemRecord: Identifiable, Equatable {
     var isLowStock: Bool { quantity <= lowStockThreshold }
 }
 
-struct SugarWorkshopShoppingItemRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredShoppingListLine: Identifiable, Equatable {
     var id: UUID
     var name: String
     var category: SugarWorkshopPantryCategory
@@ -169,16 +169,16 @@ struct SugarWorkshopShoppingItemRecord: Identifiable, Equatable {
     var createdAt: Date
 }
 
-struct SugarWorkshopShoppingListRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredShoppingListDocument: Identifiable, Equatable {
     var id: UUID
     var title: String
     var isCompleted: Bool
     var createdAt: Date
     var updatedAt: Date
-    var items: [SugarWorkshopShoppingItemRecord]
+    var items: [SugarWorkshopStoredShoppingListLine]
 }
 
-struct SugarWorkshopLevelProgressRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredLevelProgressEntry: Identifiable, Equatable {
     var id: UUID
     var levelIdentifier: Int
     var bestScore: Int
@@ -189,7 +189,7 @@ struct SugarWorkshopLevelProgressRecord: Identifiable, Equatable {
     var updatedAt: Date
 }
 
-struct SugarWorkshopFulfilledOrderRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredFulfilledOrderEntry: Identifiable, Equatable {
     var id: UUID
     var orderIdentifier: String
     var levelIdentifier: Int
@@ -197,7 +197,7 @@ struct SugarWorkshopFulfilledOrderRecord: Identifiable, Equatable {
     var createdAt: Date
 }
 
-struct SugarWorkshopDessertUnlockRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredDessertUnlockEntry: Identifiable, Equatable {
     var id: UUID
     var dessertIdentifier: String
     var completionCount: Int
@@ -205,13 +205,13 @@ struct SugarWorkshopDessertUnlockRecord: Identifiable, Equatable {
     var updatedAt: Date
 }
 
-struct SugarWorkshopAchievementUnlockRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredAchievementUnlockEntry: Identifiable, Equatable {
     var id: UUID
     var achievementIdentifier: String
     var createdAt: Date
 }
 
-struct SugarWorkshopIngredientTallyRecord: Identifiable, Equatable {
+struct SugarWorkshopStoredIngredientCollectionTally: Identifiable, Equatable {
     var id: UUID
     var ingredientRaw: String
     var collectedCount: Int

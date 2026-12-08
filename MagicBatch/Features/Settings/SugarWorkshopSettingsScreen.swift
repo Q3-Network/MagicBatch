@@ -3,8 +3,8 @@ import Combine
 
 struct SugarWorkshopSettingsScreen: View {
     var onPrivacy: () -> Void
-    @EnvironmentObject private var container: SugarWorkshopDependencyContainer
-    @EnvironmentObject private var applicationState: SugarWorkshopApplicationState
+    @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
+    @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @EnvironmentObject private var keyboardRelay: SugarWorkshopKeyboardHeightRelay
     @State private var workshopName = ""
     @State private var haptics = true
