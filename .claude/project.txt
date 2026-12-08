@@ -1,0 +1,1 @@
+Magic Batch keeps game rules, recipe math, and persistence on device. Designer art replaces emoji through Assets.xcassets names. Do not add sample recipes, sample pantry rows, or comments in Swift sources.
