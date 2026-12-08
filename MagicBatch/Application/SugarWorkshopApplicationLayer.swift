@@ -7,6 +7,9 @@ enum SugarWorkshopPrimarySection: Int, CaseIterable, Identifiable {
     case recipes
     case pantry
     case progress
+    case collection
+
+    static var allCases: [SugarWorkshopPrimarySection] { [.workshop, .play, .collection, .progress] }
 
     var id: Int { rawValue }
 
@@ -17,6 +20,7 @@ enum SugarWorkshopPrimarySection: Int, CaseIterable, Identifiable {
         case .recipes: return "Recipes"
         case .pantry: return "Pantry"
         case .progress: return "Progress"
+        case .collection: return "Desserts"
         }
     }
 
@@ -27,11 +31,12 @@ enum SugarWorkshopPrimarySection: Int, CaseIterable, Identifiable {
         case .recipes: return "📖"
         case .pantry: return "🧺"
         case .progress: return "🌟"
+        case .collection: return "🍰"
         }
     }
 
-    var assetCatalogName: String { title }
-    var selectedAssetCatalogName: String { title }
+    var assetCatalogName: String { self == .collection ? "Recipes" : title }
+    var selectedAssetCatalogName: String { assetCatalogName }
 }
 
 enum SugarWorkshopDestination: Hashable {
@@ -68,10 +73,13 @@ final class SugarWorkshopLiveNavigationSession: ObservableObject {
     @Published var section: SugarWorkshopPrimarySection = .workshop
     @Published var workshopPath: [SugarWorkshopDestination] = []
     @Published var playPath: [SugarWorkshopDestination] = []
+    @Published var selectedWorld: Int?
     @Published var recipePath: [SugarWorkshopDestination] = []
     @Published var pantryPath: [SugarWorkshopDestination] = []
     @Published var progressPath: [SugarWorkshopDestination] = []
+    @Published var collectionPath: [SugarWorkshopDestination] = []
     @Published var activeSheet: SugarWorkshopPresentedEditorSheet?
+    @Published var shoppingRecipeSelection: UUID?
     @Published var latestOutcome: SugarWorkshopMatchOutcome?
     @Published var failureMessage: String?
     @Published var hapticFeedbackEnabled = true
@@ -83,6 +91,7 @@ final class SugarWorkshopLiveNavigationSession: ObservableObject {
     func bump() { revision += 1 }
 
     func openLevel(_ identifier: Int) {
+        if (1...60).contains(identifier) { selectedWorld = (identifier - 1) / 10 + 1 }
         section = .play
         playPath = [.levelBoard(identifier)]
     }
@@ -108,8 +117,8 @@ final class SugarWorkshopLiveNavigationSession: ObservableObject {
     }
 
     func openDesserts() {
-        section = .workshop
-        workshopPath = [.dessertAlbum]
+        section = .collection
+        collectionPath = []
     }
 
     func popPlay() {
@@ -144,7 +153,8 @@ final class SugarWorkshopRuntimeDependencyGraph: ObservableObject {
         keyboardRelay = SugarWorkshopKeyboardHeightRelay()
         applicationState = SugarWorkshopLiveNavigationSession()
         applicationState.hapticFeedbackEnabled = preferences.hapticFeedbackEnabled
-        applicationState.calmAnimationEnabled = preferences.calmAnimationEnabled
+        preferences.calmAnimationEnabled = false
+        applicationState.calmAnimationEnabled = false
         applicationState.workshopName = preferences.workshopDisplayName
         applicationState.favoriteCategory = preferences.favoriteCategory
     }
@@ -177,9 +187,11 @@ final class SugarWorkshopRuntimeDependencyGraph: ObservableObject {
         applicationState.hapticFeedbackEnabled = preferences.hapticFeedbackEnabled
         applicationState.workshopPath = []
         applicationState.playPath = []
+        applicationState.selectedWorld = nil
         applicationState.recipePath = []
         applicationState.pantryPath = []
         applicationState.progressPath = []
+        applicationState.collectionPath = []
         applicationState.latestOutcome = nil
         applicationState.activeSheet = nil
         applicationState.bump()

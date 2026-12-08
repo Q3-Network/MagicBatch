@@ -182,7 +182,7 @@ struct SugarWorkshopShoppingListLineRow: View {
                 .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
         }
         .padding(SugarWorkshopSpacing.regular)
-        .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.card, style: .continuous).fill(item.isPurchased ? SugarWorkshopSemanticColor.successSurface : SugarWorkshopSemanticColor.cardSurface))
+        .sugarWorkshopRestAffordance(fill: item.isPurchased ? SugarWorkshopSemanticColor.successSurface : SugarWorkshopSemanticColor.cardSurface)
     }
 
     private var draft: Binding<String> {
@@ -200,6 +200,11 @@ final class SugarWorkshopShoppingBuilderPresenter: ObservableObject {
     func load(_ container: SugarWorkshopRuntimeDependencyGraph) {
         recipes = (try? container.recipes?.all()) ?? []
         recipes.forEach { servings[$0.id] = $0.servingCount }
+        if let recipeID = container.applicationState.shoppingRecipeSelection,
+           recipes.contains(where: { $0.id == recipeID }) {
+            selected = [recipeID]
+        }
+        container.applicationState.shoppingRecipeSelection = nil
     }
 
     func generate(_ container: SugarWorkshopRuntimeDependencyGraph) {

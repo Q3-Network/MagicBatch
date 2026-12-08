@@ -40,7 +40,7 @@ struct SugarWorkshopPantryScreen: View {
     @StateObject private var presenter = SugarWorkshopPantryPresenter()
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: "Pantry", subtitle: "What you have on hand") {
+        SugarWorkshopScreenScaffold(title: "Pantry", subtitle: "Ingredients you have at home", sceneAssetName: "Fruit Garden") {
             SugarWorkshopPantryBody(presenter: presenter)
         }
         .onAppear { presenter.reload(container) }
@@ -53,41 +53,141 @@ struct SugarWorkshopPantryBody: View {
     @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
-            SugarWorkshopFittedCatalogImage(assetCatalogName: "Ingredient Pantry", height: 112)
-                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
-            SugarWorkshopTextWell(title: "Search pantry", text: $presenter.query).padding(.horizontal, SugarWorkshopSpacing.comfortable)
-            SugarWorkshopChoiceChips(options: SugarWorkshopPantryCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = presenter.category == $0 ? nil : $0 })
-            SugarWorkshopSecondaryButton(title: "Add ingredient") { applicationState.activeSheet = .pantryEditor(nil) }
-                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
-            SugarWorkshopSecondaryButton(title: "Shopping list") { applicationState.pantryPath.append(.shoppingBoard) }
-                .padding(.horizontal, SugarWorkshopSpacing.comfortable)
+        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
+            VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
+                Text("What is in your kitchen?")
+                    .font(SugarWorkshopTypography.titleCard())
+                Text(presenter.items.isEmpty ? "Add ingredients you already have. Recipes use these amounts to show what you need to buy." : "\(presenter.items.count) ingredients saved · \(presenter.items.filter(\.isLowStock).count) low in stock")
+                    .font(SugarWorkshopTypography.bodyReading())
+                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                SugarWorkshopPrimaryButton(title: "Add an ingredient") { applicationState.activeSheet = .pantryEditor(nil) }
+                SugarWorkshopSecondaryButton(title: "Open shopping list") { applicationState.openShopping() }
+            }
+            .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+            .padding(SugarWorkshopSpacing.regular)
+            .sugarWorkshopRestAffordance(fill: SugarWorkshopColorPalette.peach)
+            .padding(.horizontal, SugarWorkshopSpacing.comfortable)
+            if presenter.items.isEmpty == false {
+                SugarWorkshopTextWell(title: "Search pantry", text: $presenter.query)
+                    .padding(.horizontal, SugarWorkshopSpacing.comfortable)
+                SugarWorkshopChoiceChips(options: SugarWorkshopPantryCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.category }, onSelect: { presenter.category = presenter.category == $0 ? nil : $0 })
+            }
             if presenter.failure.isEmpty == false {
-                SugarWorkshopFailureBanner(message: presenter.failure).padding(.horizontal, SugarWorkshopSpacing.comfortable)
+                SugarWorkshopFailureBanner(message: presenter.failure)
+                    .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             }
             pantryContent
         }
-        .padding(.top, SugarWorkshopSpacing.regular)
+        .padding(.top, SugarWorkshopSpacing.compact)
     }
 
     @ViewBuilder
     private var pantryContent: some View {
         if presenter.items.isEmpty {
-            SugarWorkshopInlineEmpty(emoji: "🧺", asset: "SugarWorkshopEmptyPantryShelf", title: "Nothing stored yet", message: "Add an ingredient you bought. The pantry does not invent stock.", actionTitle: "Add the first ingredient") {
-                applicationState.activeSheet = .pantryEditor(nil)
+            VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
+                Text("Start with what you have")
+                    .font(SugarWorkshopTypography.titleCard())
+                Text("For example: 200 grams of yogurt. Add the amount and unit on the next screen. You can edit it later.")
+                    .font(SugarWorkshopTypography.bodyReading())
+                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                Button(action: { applicationState.section = .recipes }) {
+                    Text("Choose a recipe  ›")
+                        .font(SugarWorkshopTypography.labelCompact())
+                        .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                        .padding(SugarWorkshopSpacing.compact)
+                        .background(Capsule().fill(SugarWorkshopColorPalette.vanilla))
+                }
+                .buttonStyle(SugarWorkshopCapsulePressButtonStyle())
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(SugarWorkshopSpacing.regular)
+            .sugarWorkshopRestAffordance()
             .padding(.horizontal, SugarWorkshopSpacing.comfortable)
         } else if presenter.visible.isEmpty {
-            SugarWorkshopInlineEmpty(emoji: "🔎", asset: "SugarWorkshopEmptyPantrySearch", title: "No pantry match", message: "Change the search or the category.", actionTitle: "Clear filters") {
+            SugarWorkshopPantryFilterMiss {
                 presenter.query = ""
                 presenter.category = nil
             }
-            .padding(.horizontal, SugarWorkshopSpacing.comfortable)
         } else {
             ForEach(presenter.grouped(), id: \.0) { band, items in
                 SugarWorkshopPantryBand(title: band, items: items)
             }
         }
+    }
+}
+
+struct SugarWorkshopPantryShelfHeader: View {
+    let count: Int
+    let lowCount: Int
+    let onAdd: () -> Void
+    let onShopping: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: SugarWorkshopSpacing.regular) {
+            SugarWorkshopFittedCatalogImage(assetCatalogName: "Ingredient Pantry", height: 84)
+                .frame(width: 84, height: 84)
+            VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
+                Text(count == 0 ? "The shelf is clear" : "\(count) on the shelf")
+                    .font(SugarWorkshopTypography.titleCard())
+                    .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(detail)
+                    .font(SugarWorkshopTypography.captionQuiet())
+                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: SugarWorkshopSpacing.compact) {
+                    SugarWorkshopPantryCompactAction(title: "Add", wash: SugarWorkshopColorPalette.peach, pearl: SugarWorkshopColorPalette.cocoa, action: onAdd)
+                    SugarWorkshopPantryCompactAction(title: "Shopping", wash: SugarWorkshopColorPalette.iceBlue, pearl: SugarWorkshopColorPalette.blueberryBlue, action: onShopping)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(SugarWorkshopSpacing.regular)
+        .sugarWorkshopRestAffordance(radius: 28)
+        .padding(.horizontal, SugarWorkshopSpacing.comfortable)
+    }
+
+    private var detail: String {
+        if count == 0 { return "Add an ingredient you bought." }
+        if lowCount > 0 { return "\(lowCount) at the line you set." }
+        return "Everything sits above the line you set."
+    }
+}
+
+struct SugarWorkshopPantryCompactAction: View {
+    let title: String
+    var wash: Color = SugarWorkshopColorPalette.vanilla
+    var pearl: Color = SugarWorkshopColorPalette.raspberry
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            SugarWorkshopCandyChip(title: title, wash: wash, pearl: pearl, density: .compact)
+        }
+        .buttonStyle(SugarWorkshopCapsulePressButtonStyle())
+    }
+}
+
+struct SugarWorkshopPantryFilterMiss: View {
+    let onClear: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
+            Text("No pantry match")
+                .font(SugarWorkshopTypography.titleCard())
+                .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+            Text("Change the search or the category.")
+                .font(SugarWorkshopTypography.captionQuiet())
+                .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+            Button("Clear filters", action: onClear)
+                .font(SugarWorkshopTypography.labelCompact())
+                .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
+        }
+        .padding(SugarWorkshopSpacing.regular)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sugarWorkshopRestAffordance(radius: 24)
+        .padding(.horizontal, SugarWorkshopSpacing.comfortable)
     }
 }
 
@@ -97,26 +197,29 @@ struct SugarWorkshopPantryBand: View {
     @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
-            Text(title).font(SugarWorkshopTypography.titleCard()).foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-            ForEach(items) { item in
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(SugarWorkshopTypography.titleCard())
+                .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                .padding(.horizontal, SugarWorkshopSpacing.regular)
+                .padding(.top, SugarWorkshopSpacing.regular)
+                .padding(.bottom, SugarWorkshopSpacing.compact)
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 {
+                    Rectangle()
+                        .fill(SugarWorkshopSemanticColor.separator)
+                        .frame(height: 1)
+                        .padding(.horizontal, SugarWorkshopSpacing.regular)
+                }
                 Button(action: { applicationState.pantryPath.append(.pantryDetail(item.id)) }) {
                     SugarWorkshopPantryRow(item: item)
                 }
                 .buttonStyle(SugarWorkshopCardPressButtonStyle())
             }
         }
-        .padding(SugarWorkshopSpacing.comfortable)
-        .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.sheet, style: .continuous).fill(bandFill))
+        .padding(.bottom, SugarWorkshopSpacing.tiny)
+        .sugarWorkshopRestAffordance(radius: 26)
         .padding(.horizontal, SugarWorkshopSpacing.comfortable)
-    }
-
-    private var bandFill: Color {
-        switch title {
-        case "Expired", "Within three days": return SugarWorkshopSemanticColor.warningSurface
-        case "Within a week": return SugarWorkshopSemanticColor.successSurface
-        default: return SugarWorkshopSemanticColor.raisedSurface
-        }
     }
 }
 
@@ -124,19 +227,43 @@ struct SugarWorkshopPantryRow: View {
     let item: SugarWorkshopStoredPantryIngredientEntry
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.name).font(SugarWorkshopTypography.titleCard()).foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                Text("\(SugarWorkshopShoppingListEngine.formatted(item.quantity)) \(item.unit.title)").font(SugarWorkshopTypography.captionQuiet()).foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+        HStack(alignment: .center, spacing: SugarWorkshopSpacing.compact) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(SugarWorkshopTypography.titleCard())
+                    .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    .lineLimit(1)
+                Text("\(SugarWorkshopShoppingListEngine.formatted(item.quantity)) \(item.unit.title), \(item.category.title)")
+                    .font(SugarWorkshopTypography.captionQuiet())
+                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                    .lineLimit(1)
             }
-            Spacer()
-            if item.isLowStock {
-                Text("Low").font(SugarWorkshopTypography.captionQuiet()).foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+            Spacer(minLength: SugarWorkshopSpacing.compact)
+            VStack(alignment: .trailing, spacing: 2) {
+                if item.isLowStock {
+                    SugarWorkshopCandyChip(
+                        title: "Low",
+                        isSelected: true,
+                        wash: SugarWorkshopColorPalette.berryPink,
+                        pearl: SugarWorkshopColorPalette.raspberry,
+                        density: .compact
+                    )
+                    .fixedSize()
+                }
+                if item.expirationDate != nil {
+                    Text(SugarWorkshopDateReading.short(item.expirationDate))
+                        .font(SugarWorkshopTypography.captionQuiet())
+                        .foregroundStyle(SugarWorkshopSemanticColor.quietText)
+                        .lineLimit(1)
+                }
             }
+            Image(systemName: "chevron.right")
+                .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
         }
-        .padding(SugarWorkshopSpacing.regular)
-        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.card, style: .continuous).fill(SugarWorkshopSemanticColor.cardSurface))
+        .padding(.horizontal, SugarWorkshopSpacing.regular)
+        .padding(.vertical, SugarWorkshopSpacing.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -150,7 +277,7 @@ struct SugarWorkshopStoredPantryIngredientScreen: View {
     @State private var failure = ""
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: item?.name ?? "Ingredient", subtitle: item?.category.title, onBack: { applicationState.pantryPath.removeLast() }) {
+        SugarWorkshopScreenScaffold(title: item?.name ?? "Ingredient", subtitle: item?.category.title, onBack: { applicationState.pantryPath.removeLast() }, sceneAssetName: "Fruit Garden") {
             detail
         }
         .onAppear { reload() }
@@ -289,7 +416,7 @@ struct SugarWorkshopPantryEditorScreen: View {
     @StateObject private var presenter = SugarWorkshopPantryEditorPresenter()
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: itemIdentifier == nil ? "Add ingredient" : "Edit ingredient", onBack: { container.applicationState.activeSheet = nil }) {
+        SugarWorkshopScreenScaffold(title: itemIdentifier == nil ? "Add ingredient" : "Edit ingredient", onBack: { container.applicationState.activeSheet = nil }, sceneAssetName: "Fruit Garden") {
             SugarWorkshopPantryEditorForm(presenter: presenter).padding(.bottom, keyboardRelay.overlap)
         }
         .onAppear { presenter.load(container, id: itemIdentifier) }

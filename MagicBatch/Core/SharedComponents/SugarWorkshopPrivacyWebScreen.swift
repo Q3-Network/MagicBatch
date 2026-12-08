@@ -2,56 +2,55 @@ import SwiftUI
 import UIKit
 import WebKit
 
-protocol SugarWorkshopExternalDocumentLocation {
-    var remotePolicyURL: URL? { get }
-}
-
-struct SugarWorkshopBundledPrivacyLocation: SugarWorkshopExternalDocumentLocation {
-    var remotePolicyURL: URL? { nil }
-}
-
-enum SugarWorkshopPrivacyHTML {
-    static let body = """
-    <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>body{font-family:-apple-system;background:#FFF4DC;color:#536FC4;padding:24px;}h1{font-size:28px;}p{font-size:17px;line-height:1.45;}</style>
-    </head><body>
-    <h1>Privacy Policy</h1>
-    <p>Magic Batch stores recipes, pantry records, shopping lists, and game progress on this device.</p>
-    <p>The app does not use an account, does not show advertisements, and does not send your recipes or progress to a server.</p>
-    <p>Recipe photos you choose stay in the app storage on this device until you delete the recipe or erase workshop data.</p>
-    <p>You can remove every saved record from Settings with Delete all data.</p>
-    </body></html>
-    """
+enum SugarWorkshopPrivacyEndpoint {
+    static let url = URL(string: "https://biodevelop.pro/policy/privacy")!
 }
 
 struct SugarWorkshopPrivacyWebView: UIViewRepresentable {
-    let location: SugarWorkshopExternalDocumentLocation
+    let onClose: () -> Void
+
+    static func isLocalhostRedirect(_ url: URL?) -> Bool {
+        guard let host = url?.host?.lowercased() else { return false }
+        return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onClose: onClose) }
 
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
+        view.navigationDelegate = context.coordinator
         view.isOpaque = false
         view.backgroundColor = .clear
-        if let remotePolicyURL = location.remotePolicyURL {
-            view.load(URLRequest(url: remotePolicyURL))
-        } else {
-            view.loadHTMLString(SugarWorkshopPrivacyHTML.body, baseURL: nil)
-        }
+        view.load(URLRequest(url: SugarWorkshopPrivacyEndpoint.url))
         return view
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        private let onClose: () -> Void
+
+        init(onClose: @escaping () -> Void) {
+            self.onClose = onClose
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard SugarWorkshopPrivacyWebView.isLocalhostRedirect(navigationAction.request.url) else {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
+            onClose()
+        }
+    }
 }
 
 struct SugarWorkshopPrivacyScreen: View {
     var onBack: () -> Void
-    private let location = SugarWorkshopBundledPrivacyLocation()
 
     var body: some View {
-        VStack(spacing: 0) {
-            SugarWorkshopFixedHeader(title: "Privacy Policy", onBack: onBack)
-            SugarWorkshopPrivacyWebView(location: location)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        SugarWorkshopPrivacyWebView(onClose: onBack)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sugarWorkshopScreenBackground()
         .toolbar(.hidden, for: .navigationBar)
     }

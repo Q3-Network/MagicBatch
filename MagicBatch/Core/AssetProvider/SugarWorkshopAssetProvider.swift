@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 enum SugarWorkshopAssetProvider {
+    private static let plateCache = NSCache<NSString, UIImage>()
+
     static func bundledImage(named assetCatalogName: String) -> UIImage? {
         guard assetCatalogName.isEmpty == false else { return nil }
         guard let image = UIImage(named: assetCatalogName), image.size.width > 0, image.size.height > 0 else {
@@ -11,6 +13,8 @@ enum SugarWorkshopAssetProvider {
     }
 
     static func scaledPlate(named assetCatalogName: String, maxPointWidth: CGFloat) -> UIImage? {
+        let cacheKey = "\(assetCatalogName):\(maxPointWidth)" as NSString
+        if let cached = plateCache.object(forKey: cacheKey) { return cached }
         guard let image = bundledImage(named: assetCatalogName) else { return nil }
         let sourceWidth = image.size.width
         guard sourceWidth > maxPointWidth else { return image }
@@ -19,9 +23,11 @@ enum SugarWorkshopAssetProvider {
         format.scale = 2
         format.opaque = false
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: maxPointWidth, height: targetHeight), format: format)
-        return renderer.image { _ in
+        let scaled = renderer.image { _ in
             image.draw(in: CGRect(x: 0, y: 0, width: maxPointWidth, height: targetHeight))
         }
+        plateCache.setObject(scaled, forKey: cacheKey)
+        return scaled
     }
 
     static func ingredientSlot(
@@ -39,6 +45,31 @@ enum SugarWorkshopAssetProvider {
             isSelected: isSelected,
             isEnabled: isEnabled
         )
+    }
+}
+
+struct SugarWorkshopButtonArtwork: View {
+    let assetCatalogName: String
+    var fallback: Color
+
+    var body: some View {
+        if let image = SugarWorkshopAssetProvider.bundledImage(named: assetCatalogName) {
+            fittedCapsule(image)
+        } else {
+            RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous)
+                .fill(fallback)
+                .frame(maxWidth: .infinity)
+                .frame(height: SugarWorkshopSpacing.buttonHeight)
+        }
+    }
+
+    private func fittedCapsule(_ image: UIImage) -> some View {
+        let width = SugarWorkshopSpacing.capsuleButtonHeight * image.size.width / max(image.size.height, 1)
+        return Image(uiImage: image)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: width, height: SugarWorkshopSpacing.capsuleButtonHeight)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -65,6 +96,28 @@ struct SugarWorkshopCatalogPlate: View {
             RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous)
                 .fill(fallback)
         }
+    }
+}
+
+struct SugarWorkshopSceneBackground: View {
+    let assetCatalogName: String
+    var softensDetail = true
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let image = SugarWorkshopAssetProvider.bundledImage(named: assetCatalogName), assetCatalogName.isEmpty == false {
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .scaleEffect(softensDetail ? 1.06 : 1)
+                    .blur(radius: softensDetail ? 8 : 0)
+                    .clipped()
+            } else {
+                SugarWorkshopSemanticColor.screenBackground
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 

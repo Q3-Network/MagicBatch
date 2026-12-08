@@ -71,6 +71,13 @@ struct SugarWorkshopGameEngine {
         return snapshot
     }
 
+    func prepareSavedGame(_ saved: SugarWorkshopGameSnapshot) -> SugarWorkshopGameSnapshot {
+        guard saved.status == .playing else { return saved }
+        var snapshot = saved
+        if ensurePlayable(&snapshot) { snapshot.resolutionSerial += 1 }
+        return snapshot
+    }
+
     func interpretTouch(index: Int?, chain: [Int], snapshot: SugarWorkshopGameSnapshot) -> SugarWorkshopTouchEffect {
         guard snapshot.status == .playing, let index, snapshot.cells.indices.contains(index) else { return .unchanged }
         if let position = chain.firstIndex(of: index) {
@@ -83,6 +90,23 @@ struct SugarWorkshopGameEngine {
         proposal.append(index)
         guard matchResult(chain: proposal, snapshot: snapshot) != nil else { return .rejected }
         return .updated(proposal)
+    }
+
+    func suggestedChain(snapshot: SugarWorkshopGameSnapshot) -> [Int]? {
+        func search(_ chain: [Int]) -> [Int]? {
+            if readiness(chain: chain, snapshot: snapshot) == .ready { return chain }
+            guard let last = chain.last, chain.count < 8 else { return nil }
+            for index in neighborIndices(of: last, snapshot: snapshot) where !chain.contains(index) {
+                if case .updated(let next) = interpretTouch(index: index, chain: chain, snapshot: snapshot),
+                   let result = search(next) { return result }
+            }
+            return nil
+        }
+        for index in snapshot.cells.indices {
+            if case .updated(let first) = interpretTouch(index: index, chain: [], snapshot: snapshot),
+               let result = search(first) { return result }
+        }
+        return nil
     }
 
     func commit(chain: [Int], snapshot: SugarWorkshopGameSnapshot) -> SugarWorkshopCommitResult? {
@@ -126,6 +150,14 @@ struct SugarWorkshopGameEngine {
         if used <= snapshot.threeStarMaxMoves { return 3 }
         if used <= snapshot.twoStarMaxMoves { return 2 }
         return 1
+    }
+
+    func readiness(chain: [Int], snapshot: SugarWorkshopGameSnapshot) -> SugarWorkshopChainReadiness {
+        guard chain.isEmpty == false else { return .empty }
+        guard snapshot.status == .playing else { return .empty }
+        guard let matched = matchResult(chain: chain, snapshot: snapshot) else { return .noMatchingOrder }
+        let remainingCount = snapshot.orders[matched.orderIndex].remaining.count
+        return isCommittable(length: chain.count, containsLocked: matched.containsLocked, remainingCount: remainingCount) ? .ready : .needsMoreCells
     }
 
     func outcome(from snapshot: SugarWorkshopGameSnapshot) -> SugarWorkshopMatchOutcome {
@@ -400,7 +432,7 @@ struct SugarWorkshopGameEngine {
     }
 
     private func hasAnyCommit(_ snapshot: SugarWorkshopGameSnapshot) -> Bool {
-        for order in snapshot.orders where order.isFulfilled == false {
+        for order in snapshot.orders.filter({ !$0.isFulfilled }).prefix(1) {
             let remaining = order.remaining
             guard remaining.isEmpty == false else { continue }
             for index in snapshot.cells.indices {
@@ -450,7 +482,7 @@ struct SugarWorkshopGameEngine {
         guard chain.isEmpty == false, Set(chain).count == chain.count, chainIsAdjacent(chain, snapshot: snapshot) else { return nil }
         let payloads = chain.compactMap { snapshot.cells[$0].payload }
         guard payloads.count == chain.count else { return nil }
-        for (orderIndex, order) in snapshot.orders.enumerated() where order.isFulfilled == false {
+        for (orderIndex, order) in snapshot.orders.enumerated().filter({ !$0.element.isFulfilled }).prefix(1) {
             if let locked = prefixLocked(payloads, remaining: order.remaining) {
                 return (orderIndex, locked)
             }
@@ -476,8 +508,7 @@ struct SugarWorkshopGameEngine {
 
     private func isCommittable(length: Int, containsLocked: Bool, remainingCount: Int) -> Bool {
         if containsLocked { return length >= 1 }
-        if remainingCount <= 1 { return length == 1 }
-        return length >= 2
+        return length == remainingCount
     }
 
     private func chainIsAdjacent(_ chain: [Int], snapshot: SugarWorkshopGameSnapshot) -> Bool {

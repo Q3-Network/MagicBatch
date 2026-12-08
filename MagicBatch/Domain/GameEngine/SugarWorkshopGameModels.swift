@@ -49,7 +49,7 @@ enum SugarWorkshopMechanicTopic: String, Codable, CaseIterable, Identifiable {
         case .wrappedCandy: return "Wrapped candy"
         case .chocolateBlock: return "Chocolate blocks"
         case .diagonalLink: return "Diagonal links"
-        case .doubleOrder: return "Two orders"
+        case .doubleOrder: return "Complete the orders"
         case .frozenIngredient: return "Frozen ingredients"
         case .conveyorCell: return "Conveyor cells"
         case .wildcardIngredient: return "Wildcard"
@@ -66,7 +66,7 @@ enum SugarWorkshopMechanicTopic: String, Codable, CaseIterable, Identifiable {
         case .diagonalLink:
             return "Diagonal links are allowed here. A chain may turn through corners as well as straight lines."
         case .doubleOrder:
-            return "Two orders share this board. A chain advances only one order, and it must start at that order's next ingredient."
+            return "Complete each dessert order in turn. Each chain advances the current order; finish them all before you run out of moves."
         case .frozenIngredient:
             return "Ice locks an ingredient. A valid chain that includes it cracks one layer and does not collect anything in that chain."
         case .conveyorCell:
@@ -193,6 +193,7 @@ struct SugarWorkshopGameSnapshot: Codable, Equatable {
     var resolutionSerial: Int
     var threeStarMaxMoves: Int
     var twoStarMaxMoves: Int
+    var hintsRemaining: Int? = nil
 }
 
 struct SugarWorkshopCommitResult: Equatable {
@@ -205,6 +206,13 @@ enum SugarWorkshopTouchEffect: Equatable {
     case unchanged
     case updated([Int])
     case rejected
+}
+
+enum SugarWorkshopChainReadiness: Equatable {
+    case empty
+    case ready
+    case needsMoreCells
+    case noMatchingOrder
 }
 
 struct SugarWorkshopMatchOutcome: Equatable {
@@ -244,10 +252,9 @@ enum SugarWorkshopChapterLibrary {
     static func artworkName(for chapter: Int) -> String {
         switch chapter {
         case 1: return "Fruit Garden"
-        case 2: return "Candy Kitchen"
+        case 2, 3: return "Candy Kitchen"
         case 4: return "Berry Orchard"
-        case 6: return "Dessert Kingdom"
-        default: return ""
+        default: return "Dessert Kingdom"
         }
     }
 

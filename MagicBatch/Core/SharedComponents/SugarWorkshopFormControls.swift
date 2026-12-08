@@ -24,14 +24,7 @@ struct SugarWorkshopTextWell: View {
             .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
             .padding(SugarWorkshopSpacing.regular)
             .frame(minHeight: 48)
-            .background(
-                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.imageWell, style: .continuous)
-                    .fill(SugarWorkshopSemanticColor.fieldWell)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.imageWell, style: .continuous)
-                    .stroke(SugarWorkshopSemanticColor.separator, lineWidth: 1.5)
-            )
+            .sugarWorkshopRestAffordance(fill: SugarWorkshopSemanticColor.fieldWell, radius: SugarWorkshopCornerRadius.imageWell)
             .accessibilityLabel(title)
         }
     }
@@ -62,6 +55,99 @@ struct SugarWorkshopQuantityStepper: View {
     }
 }
 
+enum SugarWorkshopCandyChipDensity {
+    case regular
+    case compact
+}
+
+enum SugarWorkshopCandyChipInk {
+    static func wash(at index: Int) -> Color {
+        let colors = [
+            SugarWorkshopColorPalette.goldenCaramel,
+            SugarWorkshopColorPalette.peach,
+            SugarWorkshopColorPalette.berryPink,
+            SugarWorkshopColorPalette.iceBlue,
+            SugarWorkshopColorPalette.vanilla,
+            SugarWorkshopColorPalette.softBlue
+        ]
+        return colors[abs(index) % colors.count]
+    }
+
+    static func pearl(at index: Int) -> Color {
+        let colors = [
+            SugarWorkshopColorPalette.raspberry,
+            SugarWorkshopColorPalette.cocoa,
+            SugarWorkshopColorPalette.blueberryBlue,
+            SugarWorkshopColorPalette.raspberry,
+            SugarWorkshopColorPalette.blueberryBlue,
+            SugarWorkshopColorPalette.cocoa
+        ]
+        return colors[abs(index) % colors.count]
+    }
+}
+
+struct SugarWorkshopCandyChip: View {
+    let title: String
+    var isSelected: Bool = false
+    var wash: Color = SugarWorkshopColorPalette.goldenCaramel
+    var pearl: Color = SugarWorkshopColorPalette.raspberry
+    var density: SugarWorkshopCandyChipDensity = .regular
+    var fillsWidth: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
+
+    var body: some View {
+        HStack(spacing: density == .regular ? 6 : 4) {
+            Circle()
+                .fill(pearl)
+                .frame(width: pearlSide, height: pearlSide)
+                .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: isSelected ? 2 : 1))
+                .overlay {
+                    if isSelected {
+                        Circle()
+                            .fill(SugarWorkshopColorPalette.frosting)
+                            .frame(width: pearlSide * 0.36, height: pearlSide * 0.36)
+                    }
+                }
+            Text(title)
+                .font(density == .regular ? SugarWorkshopTypography.labelCompact() : SugarWorkshopTypography.captionQuiet())
+                .foregroundStyle(SugarWorkshopColorPalette.cocoa)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+        }
+        .padding(.leading, density == .regular ? 8 : 6)
+        .padding(.trailing, density == .regular ? 12 : 8)
+        .frame(height: density == .regular ? 40 : 26)
+        .frame(maxWidth: fillsWidth ? .infinity : nil)
+        .background {
+            SugarWorkshopPanelShape(radius: density == .regular ? 16 : 12)
+                .fill(
+                    LinearGradient(
+                        colors: isSelected
+                            ? [wash, wash.opacity(0.72)]
+                            : [SugarWorkshopColorPalette.frosting.opacity(0.94), wash.opacity(0.62)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay {
+                    SugarWorkshopPanelShape(radius: density == .regular ? 16 : 12)
+                        .stroke(Color.white.opacity(isSelected ? 0.9 : 0.55), lineWidth: isSelected ? 1.5 : 1)
+                }
+        }
+        .shadow(color: SugarWorkshopColorPalette.cocoa.opacity(isSelected ? 0.2 : 0.1), radius: isSelected ? 8 : 4, y: isSelected ? 4 : 2)
+        .animation(
+            SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation),
+            value: isSelected
+        )
+    }
+
+    private var pearlSide: CGFloat {
+        density == .regular ? 10 : 7
+    }
+}
+
 struct SugarWorkshopChoiceChips<Option: Hashable>: View {
     let options: [Option]
     let title: (Option) -> String
@@ -72,25 +158,21 @@ struct SugarWorkshopChoiceChips<Option: Hashable>: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: SugarWorkshopSpacing.compact) {
                 Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
-                ForEach(options, id: \.self) { option in
+                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                     Button(action: { onSelect(option) }) {
-                        Text(title(option))
-                            .font(SugarWorkshopTypography.labelCompact())
-                            .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .padding(.horizontal, SugarWorkshopSpacing.regular)
-                            .frame(height: 36)
-                            .background(
-                                Capsule()
-                                    .fill(isSelected(option) ? SugarWorkshopSemanticColor.chipSelected : SugarWorkshopSemanticColor.chipRest)
-                            )
+                        SugarWorkshopCandyChip(
+                            title: title(option),
+                            isSelected: isSelected(option),
+                            wash: SugarWorkshopCandyChipInk.wash(at: index),
+                            pearl: SugarWorkshopCandyChipInk.pearl(at: index)
+                        )
                     }
                     .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
+                    .accessibilityAddTraits(isSelected(option) ? .isSelected : [])
                 }
                 Color.clear.frame(width: SugarWorkshopSpacing.comfortable)
             }
-            .padding(.vertical, SugarWorkshopSpacing.tiny)
+            .padding(.vertical, SugarWorkshopSpacing.regular)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

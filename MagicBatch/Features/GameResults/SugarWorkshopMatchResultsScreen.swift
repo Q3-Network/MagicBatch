@@ -3,20 +3,38 @@ import Combine
 
 struct SugarWorkshopMatchResultsScreen: View {
     let levelIdentifier: Int
+    var outcome: SugarWorkshopMatchOutcome? = nil
+    var onReplay: (() -> Void)? = nil
+    var onNext: ((Int) -> Void)? = nil
     @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
     @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var record: SugarWorkshopStoredLevelProgressEntry?
 
     var body: some View {
-        VStack(spacing: 0) {
-            SugarWorkshopFixedHeader(title: outcomeTitle, subtitle: "Level \(levelIdentifier)", onBack: { applicationState.closePlayToMap() })
-            SugarWorkshopFadedScroll {
-                resultBody
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.58).ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
+                        Text("\(outcomeTitle) · Level \(levelIdentifier)")
+                            .font(SugarWorkshopTypography.titleSection())
+                            .foregroundStyle(SugarWorkshopColorPalette.cocoa)
+                        resultBody
+                    }
                     .padding(SugarWorkshopSpacing.comfortable)
+                    .frame(maxWidth: 500, alignment: .leading)
+                    .background {
+                        RoundedRectangle(cornerRadius: 32, style: .continuous)
+                            .fill(SugarWorkshopColorPalette.cream)
+                            .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(Color.white.opacity(0.9), lineWidth: 3))
+                            .sugarWorkshopSoftLift()
+                    }
+                    .padding(SugarWorkshopSpacing.comfortable)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                }
             }
         }
-        .sugarWorkshopScreenBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { record = (try? container.levels?.all())?.first { $0.levelIdentifier == levelIdentifier } }
     }
@@ -39,26 +57,43 @@ struct SugarWorkshopMatchResultsScreen: View {
             Text("Best saved score \(record?.bestScore ?? shownScore)").font(SugarWorkshopTypography.bodyReading()).foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
             Text("Moves used \(shownMoves)").font(SugarWorkshopTypography.bodyReading()).foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
             if let outcome = matchingOutcome, outcome.won {
-                Text("Dessert formulas from this level are now in your collection. They are not cooking recipes.")
+                Text("Earn your best stars on each level and spend them on permanent upgrades.")
                     .font(SugarWorkshopTypography.bodyReading())
                     .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
             }
         }
+        .padding(SugarWorkshopSpacing.comfortable)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sugarWorkshopRestAffordance()
+    }
+
+    private var sceneName: String {
+        let chapter = SugarWorkshopLevelCatalog.configuration(for: levelIdentifier)?.chapterIndex ?? 1
+        return SugarWorkshopChapterLibrary.artworkName(for: chapter)
     }
 
     private var actions: some View {
         VStack(spacing: SugarWorkshopSpacing.regular) {
-            SugarWorkshopPrimaryButton(title: "Replay level") { replay() }
-            if let next = nextIdentifier {
-                SugarWorkshopSecondaryButton(title: "Next level") { applicationState.openLevel(next) }
+            if let next = nextIdentifier, matchingOutcome?.won == true {
+                SugarWorkshopPrimaryButton(title: "Next level") {
+                    if let onNext { onNext(next) } else { applicationState.openLevel(next) }
+                }
+            } else {
+                SugarWorkshopPrimaryButton(title: "Play again") { replay() }
+            }
+            if matchingOutcome?.won == true {
+                SugarWorkshopSecondaryButton(title: "Upgrades") { applicationState.section = .progress; applicationState.progressPath = [] }
+                SugarWorkshopSecondaryButton(title: "Replay level") { replay() }
             }
             SugarWorkshopSecondaryButton(title: "Level map") { applicationState.closePlayToMap() }
+            SugarWorkshopSecondaryButton(title: "Home") { applicationState.section = .workshop; applicationState.playPath = [] }
         }
     }
 
     private var matchingOutcome: SugarWorkshopMatchOutcome? {
-        guard let outcome = applicationState.latestOutcome, outcome.levelIdentifier == levelIdentifier else { return nil }
-        return outcome
+        let result = outcome ?? applicationState.latestOutcome
+        guard let result, result.levelIdentifier == levelIdentifier else { return nil }
+        return result
     }
 
     private var shownStars: Int { matchingOutcome?.stars ?? record?.bestStars ?? 0 }
@@ -72,15 +107,19 @@ struct SugarWorkshopMatchResultsScreen: View {
     private var nextIdentifier: Int? {
         let next = levelIdentifier + 1
         guard next <= 60 else { return nil }
-        let levels = (try? container.levels?.all()) ?? []
-        return SugarWorkshopProgressEngine.isLevelUnlocked(identifier: next, levels: levels) ? next : nil
+        guard matchingOutcome?.won == true else { return nil }
+        return next
     }
 
     private func replay() {
         do {
             try container.matches?.clear()
             applicationState.latestOutcome = nil
-            applicationState.playPath = [.levelBoard(levelIdentifier)]
+            if let onReplay {
+                onReplay()
+            } else {
+                applicationState.playPath = [.levelBoard(levelIdentifier)]
+            }
         } catch {
             applicationState.failureMessage = error.localizedDescription
         }

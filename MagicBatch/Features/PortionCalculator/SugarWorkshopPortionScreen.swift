@@ -81,7 +81,7 @@ struct SugarWorkshopPortionScreen: View {
     @StateObject private var presenter = SugarWorkshopPortionPresenter()
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: "Portion Calculator", subtitle: "Same units, new servings", onBack: { applicationState.recipePath.removeLast() }) {
+        SugarWorkshopScreenScaffold(title: "Portion Calculator", subtitle: "Same units, new servings", onBack: { applicationState.recipePath.removeLast() }, sceneAssetName: "Dessert Kingdom") {
             SugarWorkshopPortionBody(presenter: presenter)
         }
         .onAppear { presenter.load(container, initial: initialRecipeIdentifier) }

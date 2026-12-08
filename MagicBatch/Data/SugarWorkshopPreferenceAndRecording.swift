@@ -8,6 +8,7 @@ enum SugarWorkshopPreferenceKey {
     static let calmAnimationEnabled = "sugarWorkshopCalmAnimationEnabled"
     static let favoriteCategoryRaw = "sugarWorkshopFavoriteDessertCategory"
     static let generousMoveWin = "sugarWorkshopGenerousMoveWinRecorded"
+    static let upgradeRanks = "sugarWorkshopUpgradeRanks"
 }
 
 final class SugarWorkshopPreferenceGateway {
@@ -53,6 +54,11 @@ final class SugarWorkshopPreferenceGateway {
         set { defaults.set(newValue, forKey: SugarWorkshopPreferenceKey.generousMoveWin) }
     }
 
+    var upgradeRanks: Int {
+        get { max(0, defaults.integer(forKey: SugarWorkshopPreferenceKey.upgradeRanks)) }
+        set { defaults.set(newValue, forKey: SugarWorkshopPreferenceKey.upgradeRanks) }
+    }
+
     func mechanicSeen(_ topic: SugarWorkshopMechanicTopic) -> Bool {
         defaults.bool(forKey: topic.preferenceKey)
     }
@@ -65,6 +71,7 @@ final class SugarWorkshopPreferenceGateway {
         workshopDisplayName = "My Workshop"
         favoriteCategory = .fruitDesserts
         generousMoveWin = false
+        upgradeRanks = 0
         calmAnimationEnabled = false
         hapticFeedbackEnabled = true
         for topic in SugarWorkshopMechanicTopic.allCases {

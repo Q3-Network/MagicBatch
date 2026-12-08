@@ -38,7 +38,18 @@ struct SugarWorkshopFixedHeader<Trailing: View>: View {
         .padding(.horizontal, SugarWorkshopSpacing.comfortable)
         .padding(.top, SugarWorkshopSpacing.compact)
         .padding(.bottom, SugarWorkshopSpacing.regular)
-        .background(SugarWorkshopHeaderSurface.fill.ignoresSafeArea(edges: .top))
+        .background {
+            LinearGradient(
+                colors: [
+                    SugarWorkshopSemanticColor.headerSurface.opacity(0.92),
+                    SugarWorkshopSemanticColor.headerSurface.opacity(0.45),
+                    SugarWorkshopSemanticColor.headerSurface.opacity(0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .top)
+        }
     }
 }
 
@@ -64,7 +75,7 @@ struct SugarWorkshopBackControl: View {
                 .frame(height: 36)
                 .sugarWorkshopRestAffordance(fill: SugarWorkshopSemanticColor.raisedSurface, radius: SugarWorkshopCornerRadius.chip)
         }
-        .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
+        .buttonStyle(SugarWorkshopSurfacePressButtonStyle(radius: SugarWorkshopCornerRadius.chip))
         .accessibilityLabel("Back")
     }
 }
@@ -73,12 +84,14 @@ struct SugarWorkshopScreenScaffold<Content: View>: View {
     let title: String
     var subtitle: String?
     var onBack: (() -> Void)?
+    var sceneAssetName: String
     private let content: Content
 
-    init(title: String, subtitle: String? = nil, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+    init(title: String, subtitle: String? = nil, onBack: (() -> Void)? = nil, sceneAssetName: String = "Candy Kitchen", @ViewBuilder content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
         self.onBack = onBack
+        self.sceneAssetName = sceneAssetName
         self.content = content()
     }
 
@@ -89,7 +102,7 @@ struct SugarWorkshopScreenScaffold<Content: View>: View {
                 content
             }
         }
-        .sugarWorkshopScreenBackground()
+        .background { SugarWorkshopSceneBackground(assetCatalogName: sceneAssetName) }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -102,17 +115,14 @@ struct SugarWorkshopFadedScroll<Content: View>: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                content
-                    .padding(.top, proxy.size.height * 0.08)
-                    .padding(.bottom, SugarWorkshopSpacing.expansive)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .sugarWorkshopScrollEdgeFade()
+        ScrollView {
+            content
+                .padding(.top, SugarWorkshopSpacing.compact)
+                .padding(.bottom, SugarWorkshopSpacing.regular)
         }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .ignoresSafeArea(.container, edges: .bottom)
     }
 }
 
@@ -127,23 +137,19 @@ struct SugarWorkshopPrimaryButton: View {
             SugarWorkshopHapticFeedback.playSelection(enabled: applicationState.hapticFeedbackEnabled)
             action()
         }) {
-            Text(title)
-                .font(SugarWorkshopTypography.buttonLabel())
-                .foregroundStyle(SugarWorkshopAssetProvider.bundledImage(named: "Primary Button") == nil ? SugarWorkshopSemanticColor.buttonLabel : SugarWorkshopSemanticColor.primaryText)
-                .frame(maxWidth: .infinity)
-                .frame(height: SugarWorkshopSpacing.buttonHeight)
-                .background(
-                    SugarWorkshopCatalogPlate(
-                        assetCatalogName: "Primary Button",
-                        fallback: SugarWorkshopSemanticColor.primaryAction,
-                        topFraction: 0.26,
-                        bottomFraction: 0.16,
-                        sideFraction: 0.18
-                    )
-                )
+            SugarWorkshopButtonArtwork(assetCatalogName: "Primary Button", fallback: SugarWorkshopSemanticColor.primaryAction)
+                .overlay {
+                    Text(title)
+                        .font(SugarWorkshopTypography.buttonLabel())
+                        .foregroundStyle(SugarWorkshopSemanticColor.buttonLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: 190)
+                        .padding(.horizontal, SugarWorkshopSpacing.compact)
+                }
                 .sugarWorkshopSoftLift()
         }
-        .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
+        .buttonStyle(SugarWorkshopCapsulePressButtonStyle())
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.45)
     }
@@ -155,22 +161,18 @@ struct SugarWorkshopSecondaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(SugarWorkshopTypography.buttonLabel())
-                .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                .frame(maxWidth: .infinity)
-                .frame(height: SugarWorkshopSpacing.buttonHeight)
-                .background(
-                    SugarWorkshopCatalogPlate(
-                        assetCatalogName: "Secondary Button",
-                        fallback: SugarWorkshopSemanticColor.secondaryAction,
-                        topFraction: 0.3,
-                        bottomFraction: 0.3,
-                        sideFraction: 0.2
-                    )
-                )
+            SugarWorkshopButtonArtwork(assetCatalogName: "Secondary Button", fallback: SugarWorkshopSemanticColor.secondaryAction)
+                .overlay {
+                    Text(title)
+                        .font(SugarWorkshopTypography.buttonLabel())
+                        .foregroundStyle(SugarWorkshopSemanticColor.buttonLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: 190)
+                        .padding(.horizontal, SugarWorkshopSpacing.compact)
+                }
         }
-        .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
+        .buttonStyle(SugarWorkshopCapsulePressButtonStyle())
     }
 }
 
@@ -187,10 +189,7 @@ struct SugarWorkshopCardSurface<Content: View>: View {
         content
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
             .padding(SugarWorkshopSpacing.comfortable)
-            .background(
-                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.card, style: .continuous)
-                    .fill(SugarWorkshopSemanticColor.cardSurface)
-            )
+            .sugarWorkshopRestAffordance()
     }
 }
 

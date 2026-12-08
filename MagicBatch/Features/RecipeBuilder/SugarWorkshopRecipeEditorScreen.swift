@@ -1,50 +1,6 @@
-import PhotosUI
 import SwiftUI
 import Combine
 import UIKit
-
-struct SugarWorkshopCameraCaptureBridge: UIViewControllerRepresentable {
-    var onImage: (Data) -> Void
-    var onCancel: () -> Void
-
-    func makeCoordinator() -> SugarWorkshopRecipeCameraCaptureCoordinator {
-        SugarWorkshopRecipeCameraCaptureCoordinator(onImage: onImage, onCancel: onCancel)
-    }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    final class SugarWorkshopRecipeCameraCaptureCoordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        var onImage: (Data) -> Void
-        var onCancel: () -> Void
-
-        init(onImage: @escaping (Data) -> Void, onCancel: @escaping () -> Void) {
-            self.onImage = onImage
-            self.onCancel = onCancel
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            onCancel()
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            let image = info[.editedImage] as? UIImage ?? info[.originalImage] as? UIImage
-            onImage(image?.jpegData(compressionQuality: 0.82) ?? Data())
-        }
-    }
-}
-
-enum SugarWorkshopCameraAvailability {
-    static var isCameraAvailable: Bool {
-        UIImagePickerController.isSourceTypeAvailable(.camera)
-    }
-}
 
 final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
     @Published var name = ""
@@ -56,11 +12,9 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
     @Published var isFavorite = false
     @Published var ingredients: [SugarWorkshopRecipeIngredientDraft] = [SugarWorkshopRecipeIngredientDraft()]
     @Published var steps: [SugarWorkshopPreparationStepDraft] = [SugarWorkshopPreparationStepDraft()]
-    @Published var photoItem: PhotosPickerItem?
     @Published var photoData: Data?
     @Published var existingPhoto = ""
     @Published var failure = ""
-    @Published var showCamera = false
     private var editing: UUID?
     private var createdAt = Date()
     private var loaded = false
@@ -87,15 +41,6 @@ final class SugarWorkshopRecipeEditorPresenter: ObservableObject {
         if recipe.steps.isEmpty == false {
             steps = recipe.steps.map { SugarWorkshopPreparationStepDraft(id: $0.id, text: $0.text) }
         }
-    }
-
-    func consumePhoto(_ data: Data) {
-        guard data.isEmpty == false else {
-            failure = "The photo could not be read."
-            return
-        }
-        photoData = data
-        failure = ""
     }
 
     func save(_ container: SugarWorkshopRuntimeDependencyGraph) {
@@ -189,26 +134,12 @@ struct SugarWorkshopRecipeEditorScreen: View {
     @StateObject private var presenter = SugarWorkshopRecipeEditorPresenter()
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: recipeIdentifier == nil ? "New recipe" : "Edit recipe", onBack: { container.applicationState.activeSheet = nil }) {
+        SugarWorkshopScreenScaffold(title: recipeIdentifier == nil ? "New recipe" : "Edit recipe", onBack: { container.applicationState.activeSheet = nil }, sceneAssetName: "Dessert Kingdom") {
             SugarWorkshopRecipeEditorForm(presenter: presenter)
                 .padding(.bottom, keyboardRelay.overlap)
         }
         .onAppear { presenter.load(container, id: recipeIdentifier) }
-        .onChange(of: presenter.photoItem) { item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    await MainActor.run { presenter.consumePhoto(data) }
-                }
-            }
-        }
-        .fullScreenCover(isPresented: $presenter.showCamera) {
-            SugarWorkshopCameraCaptureBridge(onImage: { data in
-                presenter.consumePhoto(data)
-                presenter.showCamera = false
-            }, onCancel: { presenter.showCamera = false })
-            .ignoresSafeArea()
-        }
+
     }
 }
 
@@ -219,7 +150,6 @@ struct SugarWorkshopRecipeEditorForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
             SugarWorkshopRecipeIdentityFields(presenter: presenter)
-            SugarWorkshopRecipePhotoPicker(presenter: presenter)
             SugarWorkshopRecipeIngredientEditor(presenter: presenter)
             SugarWorkshopRecipeStepEditor(presenter: presenter)
             SugarWorkshopSwitchControl(title: "Favorite", detail: "Favorites can be filtered in the recipe book.", isOn: $presenter.isFavorite)
@@ -243,31 +173,6 @@ struct SugarWorkshopRecipeIdentityFields: View {
             SugarWorkshopQuantityStepper(title: "Preparation minutes", value: $presenter.preparation, range: 0...600)
             SugarWorkshopQuantityStepper(title: "Cooking minutes", value: $presenter.cooking, range: 0...600)
             SugarWorkshopTextWell(title: "Notes", text: $presenter.notes, axis: .vertical)
-        }
-    }
-}
-
-struct SugarWorkshopRecipePhotoPicker: View {
-    @ObservedObject var presenter: SugarWorkshopRecipeEditorPresenter
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.compact) {
-            if presenter.photoData != nil || presenter.existingPhoto.isEmpty == false {
-                Text("A photo is attached.").font(SugarWorkshopTypography.captionQuiet()).foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
-            }
-            PhotosPicker(selection: $presenter.photoItem, matching: .images) {
-                Text("Choose from library")
-                    .font(SugarWorkshopTypography.buttonLabel())
-                    .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: SugarWorkshopSpacing.buttonHeight)
-                    .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.button, style: .continuous).fill(SugarWorkshopSemanticColor.secondaryAction))
-            }
-            .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
-            if SugarWorkshopCameraAvailability.isCameraAvailable {
-                Button("Take a photo") { presenter.showCamera = true }
-                    .buttonStyle(SugarWorkshopSurfacePressButtonStyle())
-            }
         }
     }
 }

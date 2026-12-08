@@ -205,18 +205,10 @@ enum SugarWorkshopProgressEngine {
     }
 
     static func isLevelUnlocked(identifier: Int, levels: [SugarWorkshopStoredLevelProgressEntry]) -> Bool {
-        guard identifier >= 1, identifier <= 60 else { return false }
-        let chapter = (identifier - 1) / 10 + 1
-        let index = (identifier - 1) % 10 + 1
-        if chapter > 1 {
-            let previousStart = (chapter - 2) * 10 + 1
-            let cleared = (previousStart..<(previousStart + 10)).filter { id in
-                levels.contains { $0.levelIdentifier == id && $0.bestStars > 0 }
-            }.count
-            if cleared < 7 { return false }
+        guard (1...60).contains(identifier) else { return false }
+        return identifier == 1 || levels.contains {
+            ($0.levelIdentifier == identifier - 1 || $0.levelIdentifier == identifier) && $0.bestStars > 0
         }
-        if index == 1 { return true }
-        return levels.contains { $0.levelIdentifier == identifier - 1 && $0.bestStars > 0 }
     }
 
     static func nextPlayableIdentifier(levels: [SugarWorkshopStoredLevelProgressEntry]) -> Int {

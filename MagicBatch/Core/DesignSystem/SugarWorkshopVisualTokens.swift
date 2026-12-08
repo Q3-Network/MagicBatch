@@ -1,15 +1,18 @@
 import SwiftUI
 
 enum SugarWorkshopTypography {
-    static func displayHero() -> Font { .system(size: 34, weight: .bold, design: .rounded) }
-    static func titleSection() -> Font { .system(size: 24, weight: .bold, design: .rounded) }
-    static func titleCard() -> Font { .system(size: 18, weight: .semibold, design: .rounded) }
-    static func bodyReading() -> Font { .system(size: 16, weight: .regular, design: .rounded) }
-    static func buttonLabel() -> Font { .system(size: 17, weight: .bold, design: .rounded) }
-    static func labelCompact() -> Font { .system(size: 13, weight: .semibold, design: .rounded) }
-    static func numeralStat() -> Font { .system(size: 28, weight: .heavy, design: .rounded) }
-    static func captionQuiet() -> Font { .system(size: 12, weight: .medium, design: .rounded) }
-    static func ingredientCode() -> Font { .system(size: 9, weight: .bold, design: .rounded) }
+    private static let headingFace = "PadleCandy"
+    private static let readingFace = "MerryCandy-Regular"
+
+    static func displayHero() -> Font { .custom(headingFace, size: 34) }
+    static func titleSection() -> Font { .custom(headingFace, size: 24) }
+    static func titleCard() -> Font { .custom(headingFace, size: 18) }
+    static func bodyReading() -> Font { .custom(readingFace, size: 16) }
+    static func buttonLabel() -> Font { .custom(readingFace, size: 17) }
+    static func labelCompact() -> Font { .custom(readingFace, size: 13) }
+    static func numeralStat() -> Font { .custom(readingFace, size: 28) }
+    static func captionQuiet() -> Font { .custom(readingFace, size: 12) }
+    static func ingredientCode() -> Font { .custom(readingFace, size: 9) }
 }
 
 enum SugarWorkshopSpacing {
@@ -20,6 +23,7 @@ enum SugarWorkshopSpacing {
     static let generous: CGFloat = 24
     static let expansive: CGFloat = 32
     static let buttonHeight: CGFloat = 54
+    static let capsuleButtonHeight: CGFloat = 72
     static let tabBarHeight: CGFloat = 74
     static let iconContainer: CGFloat = 48
     static let cardMinHeight: CGFloat = 120
@@ -31,7 +35,7 @@ enum SugarWorkshopCornerRadius {
     static let iconContainer: CGFloat = 14
     static let button: CGFloat = 18
     static let chip: CGFloat = 16
-    static let card: CGFloat = 24
+    static let card: CGFloat = 32
     static let imageWell: CGFloat = 20
     static let sheet: CGFloat = 30
     static let tabBar: CGFloat = 28
@@ -42,10 +46,19 @@ private struct SugarWorkshopCalmAnimationKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct SugarWorkshopTabBarOverlapKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
 extension EnvironmentValues {
     var sugarWorkshopCalmAnimation: Bool {
         get { self[SugarWorkshopCalmAnimationKey.self] }
         set { self[SugarWorkshopCalmAnimationKey.self] = newValue }
+    }
+
+    var sugarWorkshopTabBarOverlap: CGFloat {
+        get { self[SugarWorkshopTabBarOverlapKey.self] }
+        set { self[SugarWorkshopTabBarOverlapKey.self] = newValue }
     }
 }
 

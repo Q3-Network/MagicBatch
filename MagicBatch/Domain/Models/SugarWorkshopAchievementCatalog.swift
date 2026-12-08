@@ -41,6 +41,11 @@ enum SugarWorkshopAchievementCatalog {
         SugarWorkshopAchievementDefinition(identifier: threeStarLevel, title: "Perfect batch", detail: "Earn 3 stars on a level.", emojiFallback: "✨", assetCatalogName: "SugarWorkshopAchievementThree"),
         SugarWorkshopAchievementDefinition(identifier: generousMoves, title: "Moves to spare", detail: "Win a level with 5 moves left.", emojiFallback: "🎯", assetCatalogName: "SugarWorkshopAchievementMoves")
     ]
+    static var gameAchievements: [SugarWorkshopAchievementDefinition] {
+        let retired = [firstRecipe, firstPantryItem, shoppingCompleted, favoriteRecipe]
+        return all.filter { !retired.contains($0.identifier) }
+    }
+
 }
 
 struct SugarWorkshopProgressFacts: Equatable {

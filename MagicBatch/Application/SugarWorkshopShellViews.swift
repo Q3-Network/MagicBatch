@@ -46,12 +46,10 @@ struct SugarWorkshopPrimarySectionShell: View {
     @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
 
     var body: some View {
-        VStack(spacing: 0) {
-            SugarWorkshopSectionHost(section: applicationState.section)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            SugarWorkshopPrimarySectionTabBar(selection: $applicationState.section)
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        SugarWorkshopSectionHost(section: applicationState.section)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.sugarWorkshopTabBarOverlap, 0)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         .sugarWorkshopDismissKeyboardOnOutsideTap()
         .sheet(item: $applicationState.activeSheet) { sheet in
             SugarWorkshopSheetHost(sheet: sheet)
@@ -69,7 +67,8 @@ struct SugarWorkshopSectionHost: View {
         case .play: SugarWorkshopNavigationHost(section: .play) { SugarWorkshopLevelMapScreen() }
         case .recipes: SugarWorkshopNavigationHost(section: .recipes) { SugarWorkshopRecipeListScreen() }
         case .pantry: SugarWorkshopNavigationHost(section: .pantry) { SugarWorkshopPantryScreen() }
-        case .progress: SugarWorkshopNavigationHost(section: .progress) { SugarWorkshopProgressScreen() }
+        case .progress: SugarWorkshopNavigationHost(section: .progress) { SugarWorkshopUpgradeScreen() }
+        case .collection: SugarWorkshopNavigationHost(section: .collection) { SugarWorkshopDessertAlbumScreen() }
         }
     }
 }
@@ -104,6 +103,8 @@ struct SugarWorkshopNavigationHost<Root: View>: View {
             return $applicationState.pantryPath
         case .progress:
             return $applicationState.progressPath
+        case .collection:
+            return $applicationState.collectionPath
         }
     }
 }
@@ -143,16 +144,7 @@ struct SugarWorkshopSheetHost: View {
     @EnvironmentObject private var applicationState: SugarWorkshopLiveNavigationSession
     @State private var showPrivacy = false
 
-    var body: some View { hosted }
-
-    @ViewBuilder
-    private var hosted: some View {
-        if showPrivacy {
-            SugarWorkshopPrivacyScreen(onBack: { showPrivacy = false })
-        } else {
-            sheetBody
-        }
-    }
+    var body: some View { sheetBody }
 
     @ViewBuilder
     private var sheetBody: some View {
@@ -167,44 +159,51 @@ struct SugarWorkshopSheetHost: View {
             SugarWorkshopManualShoppingScreen()
         case .settings:
             SugarWorkshopSettingsScreen(onPrivacy: { showPrivacy = true })
+                .sheet(isPresented: $showPrivacy) {
+                    SugarWorkshopPrivacyScreen(onBack: { showPrivacy = false })
+                }
         }
     }
 }
 
 struct SugarWorkshopPrimarySectionTabBar: View {
     @Binding var selection: SugarWorkshopPrimarySection
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(SugarWorkshopPrimarySection.allCases) { section in
-                SugarWorkshopPrimarySectionTabButton(section: section, isSelected: selection == section) {
-                    withAnimation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation)) {
-                        selection = section
+        GeometryReader { proxy in
+            ZStack {
+                plaque(in: proxy.size)
+                HStack(spacing: 0) {
+                    ForEach(SugarWorkshopPrimarySection.allCases) { section in
+                        SugarWorkshopPrimarySectionTabButton(
+                            section: section,
+                            isSelected: selection == section,
+                            medallion: proxy.size.height * 0.36
+                        ) {
+                            guard selection != section else { return }
+                            selection = section
+                        }
                     }
                 }
+                .padding(.horizontal, proxy.size.width * 0.09)
+                .padding(.top, proxy.size.height * 0.27)
+                .padding(.bottom, proxy.size.height * 0.18)
             }
-        }
-        .padding(.horizontal, SugarWorkshopSpacing.regular)
-        .padding(.top, SugarWorkshopSpacing.compact)
-        .padding(.bottom, SugarWorkshopSpacing.regular)
-        .background {
-            tabBackground.ignoresSafeArea(edges: .bottom)
         }
         .sugarWorkshopSoftLift()
         .accessibilityElement(children: .contain)
     }
 
-    private var tabBackground: some View {
-        SugarWorkshopCatalogPlate(
-            assetCatalogName: "Tab Bar Background",
-            fallback: SugarWorkshopSemanticColor.tabBarSurface,
-            topFraction: 0.34,
-            bottomFraction: 0.34,
-            sideFraction: 0.16
-        )
-        .padding(.horizontal, SugarWorkshopSpacing.tiny)
+    private func plaque(in size: CGSize) -> some View {
+        Group {
+            if let image = SugarWorkshopAssetProvider.bundledImage(named: "Tab Bar Background") {
+                Image(uiImage: image)
+                    .resizable()
+                    .frame(width: size.width, height: size.height)
+            } else {
+                SugarWorkshopSemanticColor.tabBarSurface
+            }
+        }
         .allowsHitTesting(false)
     }
 }
@@ -212,32 +211,40 @@ struct SugarWorkshopPrimarySectionTabBar: View {
 struct SugarWorkshopPrimarySectionTabButton: View {
     let section: SugarWorkshopPrimarySection
     let isSelected: Bool
+    let medallion: CGFloat
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: SugarWorkshopSpacing.tiny) {
-                SugarWorkshopAssetSlot(
-                    assetCatalogName: isSelected ? section.selectedAssetCatalogName : section.assetCatalogName,
-                    emojiFallback: section.emojiFallback,
-                    width: 28,
-                    height: 28,
-                    isSelected: isSelected
-                )
+            VStack(spacing: 1) {
+                ZStack {
+                    if isSelected {
+                        Circle()
+                            .fill(SugarWorkshopSemanticColor.accent)
+                            .overlay(Circle().stroke(SugarWorkshopSemanticColor.buttonLabel, lineWidth: 1.5))
+                    }
+                    SugarWorkshopAssetSlot(
+                        assetCatalogName: section.assetCatalogName,
+                        emojiFallback: section.emojiFallback,
+                        width: medallion * 0.68,
+                        height: medallion * 0.68
+                    )
+                }
+                .frame(width: medallion, height: medallion)
                 Text(section.title)
                     .font(SugarWorkshopTypography.captionQuiet())
-                    .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    .foregroundStyle(SugarWorkshopSemanticColor.buttonLabel)
+                    .opacity(isSelected ? 1 : 0.72)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, SugarWorkshopSpacing.tiny)
-            .background(
-                RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.chip, style: .continuous)
-                    .fill(isSelected ? SugarWorkshopSemanticColor.selectedTab : Color.clear)
-            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SugarWorkshopPrimarySectionTabPressStyle())
+        .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.tabSelection, reduceMotion: reduceMotion, calm: calmAnimation), value: isSelected)
         .accessibilityLabel(section.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

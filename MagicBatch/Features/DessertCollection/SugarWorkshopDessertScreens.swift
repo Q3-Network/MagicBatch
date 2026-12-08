@@ -11,7 +11,6 @@ final class SugarWorkshopDessertPresenter: ObservableObject {
         do {
             unlocks = try container.orders?.allDesserts() ?? []
             history = try container.orders?.allOrders() ?? []
-            if filter == nil { filter = container.preferences.favoriteCategory }
             failure = ""
         } catch {
             failure = error.localizedDescription
@@ -36,10 +35,11 @@ struct SugarWorkshopDessertAlbumScreen: View {
     @StateObject private var presenter = SugarWorkshopDessertPresenter()
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: "Dessert Collection", subtitle: "Game formulas, not kitchen recipes", onBack: { applicationState.workshopPath.removeLast() }) {
+        SugarWorkshopScreenScaffold(title: "Dessert Collection", subtitle: "Win levels to unlock desserts", sceneAssetName: "Dessert Kingdom") {
             SugarWorkshopDessertAlbumBody(presenter: presenter)
         }
         .onAppear { presenter.reload(container) }
+        .onChange(of: applicationState.revision) { _ in presenter.reload(container) }
     }
 }
 
@@ -49,13 +49,18 @@ struct SugarWorkshopDessertAlbumBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
+            Button(action: { presenter.filter = nil }) {
+                SugarWorkshopCandyChip(title: "All desserts · \(presenter.unlocks.count) unlocked", isSelected: presenter.filter == nil, wash: SugarWorkshopColorPalette.vanilla, pearl: SugarWorkshopColorPalette.raspberry)
+            }
+            .buttonStyle(SugarWorkshopCapsulePressButtonStyle())
+            .padding(.horizontal, SugarWorkshopSpacing.comfortable)
             SugarWorkshopChoiceChips(
                 options: SugarWorkshopFictionalDessertCategory.allCases,
                 title: { $0.title },
                 isSelected: { $0 == presenter.filter },
                 onSelect: { presenter.filter = $0 }
             )
-            Text("These sequences belong to the puzzle. They are not cooking instructions.")
+            Text("Complete orders in levels to fill your collection. Tap a dessert to see where to find it.")
                 .font(SugarWorkshopTypography.bodyReading())
                 .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
                 .padding(.horizontal, SugarWorkshopSpacing.comfortable)
@@ -64,7 +69,7 @@ struct SugarWorkshopDessertAlbumBody: View {
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(presenter.visible) { dessert in
-                    Button(action: { applicationState.workshopPath.append(.dessertDetail(dessert.identifier)) }) {
+                    Button(action: { applicationState.collectionPath.append(.dessertDetail(dessert.identifier)) }) {
                         SugarWorkshopDessertTile(dessert: dessert, unlocked: presenter.isUnlocked(dessert.identifier))
                     }
                     .buttonStyle(SugarWorkshopCardPressButtonStyle())
@@ -94,7 +99,7 @@ struct SugarWorkshopDessertTile: View {
         }
         .frame(maxWidth: .infinity, minHeight: SugarWorkshopSpacing.cardMinHeight, alignment: .leading)
         .padding(SugarWorkshopSpacing.regular)
-        .background(RoundedRectangle(cornerRadius: SugarWorkshopCornerRadius.card, style: .continuous).fill(unlocked ? SugarWorkshopSemanticColor.cardSurface : SugarWorkshopSemanticColor.lockedSurface))
+        .sugarWorkshopRestAffordance(fill: unlocked ? SugarWorkshopSemanticColor.cardSurface : SugarWorkshopSemanticColor.lockedSurface)
     }
 }
 
@@ -106,7 +111,7 @@ struct SugarWorkshopCollectedDessertReadingScreen: View {
     @State private var history: [SugarWorkshopStoredFulfilledOrderEntry] = []
 
     var body: some View {
-        SugarWorkshopScreenScaffold(title: dessert?.name ?? "Dessert", subtitle: dessert?.category.title, onBack: { applicationState.workshopPath.removeLast() }) {
+        SugarWorkshopScreenScaffold(title: unlock == nil ? "Mystery dessert" : (dessert?.name ?? "Dessert"), subtitle: dessert?.category.title, onBack: { if !applicationState.collectionPath.isEmpty { applicationState.collectionPath.removeLast() } }, sceneAssetName: "Dessert Kingdom") {
             detailBody
         }
         .onAppear { reload() }
@@ -116,19 +121,27 @@ struct SugarWorkshopCollectedDessertReadingScreen: View {
         VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
             if let dessert {
                 SugarWorkshopAssetSlot(assetCatalogName: dessert.assetCatalogName, emojiFallback: dessert.emojiFallback, width: 88, height: 88, isEnabled: unlock != nil)
-                Text("Game formula. This is not a cooking recipe.")
-                    .font(SugarWorkshopTypography.bodyReading())
-                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
-                Text(dessert.sequence.map(\.displayName).joined(separator: " then "))
-                    .font(SugarWorkshopTypography.titleCard())
-                    .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
-                Text("Completed \(unlock?.completionCount ?? 0) times.")
-                    .font(SugarWorkshopTypography.bodyReading())
-                    .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
-                ForEach(history) { record in
-                    Text(SugarWorkshopDateReading.short(record.createdAt))
-                        .font(SugarWorkshopTypography.captionQuiet())
-                        .foregroundStyle(SugarWorkshopSemanticColor.quietText)
+                if let unlock {
+                    Text("Unlocked in level \(dessert.levelIdentifier)")
+                        .font(SugarWorkshopTypography.bodyReading())
+                        .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                    Text(dessert.sequence.map(\.displayName).joined(separator: " → "))
+                        .font(SugarWorkshopTypography.titleCard())
+                        .foregroundStyle(SugarWorkshopSemanticColor.primaryText)
+                    Text("Completed \(unlock.completionCount) times")
+                        .font(SugarWorkshopTypography.bodyReading())
+                        .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                    SugarWorkshopPrimaryButton(title: "Replay level \(dessert.levelIdentifier)") {
+                        applicationState.openLevel(dessert.levelIdentifier)
+                    }
+                } else {
+                    Text("Complete the dessert order in level \(dessert.levelIdentifier) to unlock it.")
+                        .font(SugarWorkshopTypography.bodyReading())
+                        .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                    SugarWorkshopPrimaryButton(title: "Choose a level") {
+                        applicationState.section = .play
+                        applicationState.playPath = []
+                    }
                 }
             }
         }

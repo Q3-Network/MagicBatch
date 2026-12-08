@@ -35,7 +35,7 @@ enum SugarWorkshopLevelCatalog {
     private static func makeConfiguration(identifier: Int) -> SugarWorkshopLevelConfiguration {
         let chapter = (identifier - 1) / 10 + 1
         let step = (identifier - 1) % 10 + 1
-        let side = boardSide(chapter: chapter, step: step)
+        let height = boardHeight(chapter: chapter, step: step)
         let pool = ingredientPool(chapter: chapter, step: step)
         let count = orderCount(chapter: chapter, step: step)
         let length = sequenceLength(chapter: chapter, step: step)
@@ -67,8 +67,8 @@ enum SugarWorkshopLevelCatalog {
             chapterIndex: chapter,
             indexInChapter: step,
             chapterTitle: SugarWorkshopChapterLibrary.title(for: chapter),
-            width: side,
-            height: side,
+            width: 4,
+            height: height,
             ingredientPool: pool,
             orders: orders,
             moveLimit: optimal + slack,
@@ -88,20 +88,15 @@ enum SugarWorkshopLevelCatalog {
         )
     }
 
-    private static func boardSide(chapter: Int, step: Int) -> Int {
-        switch chapter {
-        case 1: return 5
-        case 2: return step < 6 ? 5 : 6
-        case 3, 4: return 6
-        case 5: return step < 5 ? 6 : 7
-        default: return 7
-        }
+    private static func boardHeight(chapter: Int, step: Int) -> Int {
+        if chapter == 1 { return 4 }
+        if chapter == 2 && step < 6 { return 4 }
+        return 6
     }
 
     private static func orderCount(chapter: Int, step: Int) -> Int {
-        if chapter >= 4 { return 2 }
-        if chapter == 3 && step >= 5 { return 2 }
-        return 1
+        if chapter == 1 || (chapter == 2 && step < 6) { return 2 }
+        return 3
     }
 
     private static func sequenceLength(chapter: Int, step: Int) -> Int {
@@ -144,7 +139,7 @@ enum SugarWorkshopLevelCatalog {
     private static func coachTopic(chapter: Int, step: Int) -> SugarWorkshopMechanicTopic? {
         if chapter == 2 && step == 2 { return .wrappedCandy }
         if chapter == 3 && step == 1 { return .chocolateBlock }
-        if chapter == 3 && step == 5 { return .doubleOrder }
+        if chapter == 1 && step == 1 { return .doubleOrder }
         if chapter == 4 && step == 1 { return .diagonalLink }
         if chapter == 5 && step == 1 { return .frozenIngredient }
         if chapter == 5 && step == 6 { return .conveyorCell }

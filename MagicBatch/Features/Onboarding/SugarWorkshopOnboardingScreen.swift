@@ -4,33 +4,188 @@ import Combine
 struct SugarWorkshopOnboardingScreen: View {
     var onFinished: () -> Void
     @EnvironmentObject private var container: SugarWorkshopRuntimeDependencyGraph
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sugarWorkshopCalmAnimation) private var calmAnimation
     @StateObject private var presenter = SugarWorkshopOnboardingPresenter()
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                SugarWorkshopOnboardingPage(step: presenter.step, verticalSizeClass: verticalSizeClass, presenter: presenter)
-                    .frame(maxWidth: .infinity, alignment: .top)
+        GeometryReader { geometry in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    header
+                    Spacer(minLength: 8)
+                    artwork(height: min(max(geometry.size.height * 0.30, 130), 260))
+                    Spacer(minLength: 12)
+                    contentCard
+                }
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .scrollDismissesKeyboard(.interactively)
-            SugarWorkshopOnboardingFooter(
-                presenter: presenter,
-                onFinished: { presenter.finish(container: container, onFinished: onFinished) },
-                onSkip: { presenter.skip(container: container, onFinished: onFinished) }
-            )
         }
-        .animation(SugarWorkshopInterfaceMotionScale.resolved(SugarWorkshopInterfaceMotionScale.onboardingStep, reduceMotion: reduceMotion, calm: calmAnimation), value: presenter.step)
-        .sugarWorkshopScreenBackground()
+        .background {
+            LinearGradient(colors: [SugarWorkshopColorPalette.berryPink, SugarWorkshopColorPalette.vanilla, SugarWorkshopColorPalette.peach], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+        }
         .sugarWorkshopDismissKeyboardOnOutsideTap()
     }
+
+    private var header: some View {
+        HStack {
+            Text("MAGIC BATCH")
+                .font(SugarWorkshopTypography.titleCard())
+                .foregroundStyle(SugarWorkshopColorPalette.cocoa)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Capsule().fill(SugarWorkshopColorPalette.cream.opacity(0.94)))
+            Spacer()
+            Button("Skip") { presenter.skip(container: container, onFinished: onFinished) }
+                .font(SugarWorkshopTypography.buttonLabel())
+                .foregroundStyle(SugarWorkshopColorPalette.cocoa)
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(Capsule().fill(SugarWorkshopColorPalette.cream.opacity(0.94)))
+        }
+        .padding(.horizontal, 20).padding(.top, 12)
+    }
+
+    private func artwork(height: CGFloat) -> some View {
+        ZStack {
+            Circle().fill(SugarWorkshopColorPalette.cream.opacity(0.48))
+                .frame(width: height * 0.9, height: height * 0.9)
+            Circle().stroke(Color.white.opacity(0.6), lineWidth: 3)
+                .frame(width: height * 0.9, height: height * 0.9)
+            HStack(spacing: -8) {
+                ingredientBadge(artworkIngredients[0], size: height * 0.30, rotation: -12)
+                ingredientBadge(artworkIngredients[1], size: height * 0.40, rotation: 0)
+                    .offset(y: -height * 0.06)
+                ingredientBadge(artworkIngredients[2], size: height * 0.30, rotation: 12)
+            }
+            Text("✦")
+                .font(.system(size: height * 0.14, weight: .bold))
+                .foregroundStyle(SugarWorkshopColorPalette.raspberry.opacity(0.8))
+                .offset(x: -height * 0.42, y: -height * 0.30)
+            Text("✦")
+                .font(.system(size: height * 0.10, weight: .bold))
+                .foregroundStyle(SugarWorkshopColorPalette.raspberry.opacity(0.65))
+                .offset(x: height * 0.42, y: height * 0.25)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+
+    private func ingredientBadge(_ name: String, size: CGFloat, rotation: Double) -> some View {
+        SugarWorkshopFittedCatalogImage(assetCatalogName: name, height: size * 0.72)
+            .frame(width: size, height: size)
+            .background(Circle().fill(SugarWorkshopColorPalette.frosting))
+            .overlay(Circle().stroke(SugarWorkshopColorPalette.goldenCaramel, lineWidth: 3))
+            .shadow(color: SugarWorkshopColorPalette.cocoa.opacity(0.18), radius: 5, y: 4)
+            .rotationEffect(.degrees(rotation))
+    }
+
+    private var artworkIngredients: [String] {
+        switch presenter.step {
+        case 0: return ["Strawberry", "Blueberry", "Lemon"]
+        case 1: return ["Cherry", "Candy", "Strawberry"]
+        case 2: return ["Chocolate", "Lollipop", "Marshmallow"]
+        default: return ["Blueberry", "Strawberry", "Candy"]
+        }
+    }
+
+    private var contentCard: some View {
+        VStack(spacing: 14) {
+            pageIndicator
+            Text("STEP \(presenter.step + 1) OF 4")
+                .font(SugarWorkshopTypography.captionQuiet())
+                .tracking(1.5)
+                .foregroundStyle(SugarWorkshopColorPalette.raspberry)
+            ZStack(alignment: .top) {
+                ForEach(0..<4, id: \.self) { step in
+                    VStack(spacing: 14) {
+                        Text(title(for: step))
+                            .font(SugarWorkshopTypography.displayHero())
+                            .foregroundStyle(SugarWorkshopColorPalette.cocoa)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(message(for: step))
+                            .font(SugarWorkshopTypography.bodyReading())
+                            .foregroundStyle(SugarWorkshopSemanticColor.secondaryText)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .opacity(step == presenter.step ? 1 : 0)
+                    .allowsHitTesting(step == presenter.step)
+                    .accessibilityHidden(step != presenter.step)
+                }
+            }
+            if !presenter.failure.isEmpty { SugarWorkshopFailureBanner(message: presenter.failure) }
+            SugarWorkshopPrimaryButton(title: presenter.step == 3 ? "Start mixing" : "Continue", isEnabled: presenter.canAdvance) {
+                if presenter.step == 3 { presenter.finish(container: container, onFinished: onFinished) }
+                else { presenter.advance() }
+            }
+        }
+        .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .fill(SugarWorkshopColorPalette.cream)
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(Color.white.opacity(0.85), lineWidth: 3))
+                .shadow(color: SugarWorkshopColorPalette.cocoa.opacity(0.25), radius: 16, y: 8)
+        }
+        .padding(.horizontal, 16).padding(.bottom, 16)
+    }
+
+    private var pageIndicator: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<4, id: \.self) { index in
+                let active = index == presenter.step
+                let complete = index < presenter.step
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: active ? [SugarWorkshopColorPalette.berryPink, SugarWorkshopColorPalette.raspberry] :
+                            (complete ? [SugarWorkshopColorPalette.goldenCaramel, SugarWorkshopColorPalette.goldenCaramel] : [SugarWorkshopColorPalette.vanilla, SugarWorkshopColorPalette.vanilla]),
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .frame(width: active ? 34 : 14, height: 14)
+                    .overlay(Capsule().stroke(Color.white.opacity(active ? 0.95 : 0.7), lineWidth: 1.5))
+                    .overlay(alignment: .top) {
+                        Capsule().fill(Color.white.opacity(active ? 0.5 : 0.25))
+                            .frame(width: active ? 18 : 6, height: 3)
+                            .padding(.top, 2)
+                    }
+                    .shadow(color: SugarWorkshopColorPalette.cocoa.opacity(0.22), radius: 2, y: 2)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(SugarWorkshopColorPalette.cocoa.opacity(0.12)))
+        .animation(reduceMotion || calmAnimation ? nil : .spring(response: 0.32, dampingFraction: 0.78), value: presenter.step)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(presenter.step + 1) of 4")
+    }
+
+    private func title(for step: Int) -> String {
+        switch step {
+        case 0: return "Turn the candy tray"
+        case 1: return "Collect shining stars"
+        case 2: return "Grow your workshop"
+        default: return "Your sweet adventure"
+        }
+    }
+
+    private func message(for step: Int) -> String {
+        switch step {
+        case 0: return "Tap a sweet to select four, then mix left or right. Match three sweets in a row."
+        case 1: return "Complete dessert orders and earn up to three stars on every level."
+        case 2: return "Use your hard-earned stars to unlock permanent upgrades for your next challenge."
+        default: return "Get ready to mix sweets and explore a world of magical levels."
+        }
+    }
+
+
 }
 
 final class SugarWorkshopOnboardingPresenter: ObservableObject {
     @Published var step = 0
-    @Published var workshopName = ""
     @Published var favorite: SugarWorkshopFictionalDessertCategory = .fruitDesserts
     @Published var stapleName = ""
     @Published var stapleQuantity = ""
@@ -42,11 +197,7 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
         if step < 3 { step += 1 }
     }
 
-    var canAdvance: Bool {
-        if step == 2 { return true }
-        if step == 3 { return workshopName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false && stapleIsValid }
-        return true
-    }
+    var canAdvance: Bool { true }
 
     var stapleIsValid: Bool {
         let name = stapleName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,29 +206,17 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
     }
 
     func finish(container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
-        let name = workshopName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard name.isEmpty == false, stapleIsValid else {
-            failure = "Name your workshop to continue."
-            return
-        }
-        commit(name: name, container: container, onFinished: onFinished)
+        commit(container: container, onFinished: onFinished)
     }
 
     func skip(container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
-        let typed = workshopName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = typed.isEmpty ? container.preferences.workshopDisplayName : typed
-        commit(name: name, container: container, onFinished: onFinished)
+        commit(container: container, onFinished: onFinished)
     }
 
-    private func commit(name: String, container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
+    private func commit(container: SugarWorkshopRuntimeDependencyGraph, onFinished: () -> Void) {
         do {
-            container.preferences.workshopDisplayName = name
             container.preferences.favoriteCategory = favorite
-            container.applicationState.workshopName = name
             container.applicationState.favoriteCategory = favorite
-            if let pantry = container.pantry {
-                try saveStaple(into: pantry)
-            }
             if let achievements = container.achievements, let levels = container.levels, let orders = container.orders, let recipes = container.recipes, let pantry = container.pantry, let shopping = container.shopping {
                 try container.recorder.refreshAchievements(achievements: achievements, levels: levels, orders: orders, recipes: recipes, pantry: pantry, shopping: shopping, preferences: container.preferences, includeWorkshopOpening: true)
             }
@@ -100,119 +239,3 @@ final class SugarWorkshopOnboardingPresenter: ObservableObject {
     }
 }
 
-struct SugarWorkshopOnboardingPage: View {
-    let step: Int
-    let verticalSizeClass: UserInterfaceSizeClass?
-    @ObservedObject var presenter: SugarWorkshopOnboardingPresenter
-
-    var body: some View {
-        Group {
-            if verticalSizeClass == .compact {
-                HStack(alignment: .center, spacing: SugarWorkshopSpacing.comfortable) {
-                    mark
-                    copy
-                }
-            } else {
-                VStack(spacing: SugarWorkshopSpacing.generous) {
-                    mark
-                    copy
-                }
-            }
-        }
-        .padding(SugarWorkshopSpacing.comfortable)
-    }
-
-    private var mark: some View {
-        SugarWorkshopFittedCatalogImage(
-            assetCatalogName: artworkName,
-            height: verticalSizeClass == .compact ? 88 : 148,
-            emojiFallback: emoji
-        )
-    }
-
-    private var copy: some View {
-        VStack(alignment: .leading, spacing: SugarWorkshopSpacing.regular) {
-            Text(title).font(SugarWorkshopTypography.displayHero()).foregroundStyle(SugarWorkshopSemanticColor.primaryText).fixedSize(horizontal: false, vertical: true)
-            Text(message).font(SugarWorkshopTypography.bodyReading()).foregroundStyle(SugarWorkshopSemanticColor.secondaryText).fixedSize(horizontal: false, vertical: true)
-            if step == 2 { favoritePicker }
-            if step == 3 { nameFields }
-            if presenter.failure.isEmpty == false { SugarWorkshopFailureBanner(message: presenter.failure) }
-        }
-    }
-
-    private var favoritePicker: some View {
-        SugarWorkshopChoiceChips(options: SugarWorkshopFictionalDessertCategory.allCases, title: { $0.title }, isSelected: { $0 == presenter.favorite }, onSelect: { presenter.favorite = $0 })
-            .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
-    }
-
-    private var nameFields: some View {
-        VStack(spacing: SugarWorkshopSpacing.regular) {
-            SugarWorkshopTextWell(title: "Workshop name", text: $presenter.workshopName)
-            SugarWorkshopTextWell(title: "A staple you already have", text: $presenter.stapleName)
-            SugarWorkshopTextWell(title: "Quantity", text: $presenter.stapleQuantity)
-            SugarWorkshopChoiceChips(options: SugarWorkshopMeasurementUnit.allCases, title: { $0.title }, isSelected: { $0 == presenter.stapleUnit }, onSelect: { presenter.stapleUnit = $0 })
-                .padding(.horizontal, -SugarWorkshopSpacing.comfortable)
-        }
-    }
-
-    private var title: String {
-        switch step {
-        case 0: return "Chain the ingredients"
-        case 1: return "A real recipe bench"
-        case 2: return "What do you like to bake"
-        default: return "Name your workshop"
-        }
-    }
-
-    private var message: String {
-        switch step {
-        case 0: return "Drag through neighboring ingredients in the order a dessert asks for. Plan the path. Moves are limited."
-        case 1: return "Write your own recipes, scale portions, track the pantry, and build a shopping list. The game formulas stay fictional."
-        case 2: return "This choice highlights a shelf in your dessert collection."
-        default: return "Add one ingredient you already keep, or leave it blank. Nothing here is invented for you."
-        }
-    }
-
-    private var emoji: String {
-        switch step {
-        case 0: return "🍓"
-        case 1: return "📖"
-        case 2: return "🍰"
-        default: return "🧁"
-        }
-    }
-
-    private var artworkName: String {
-        switch step {
-        case 0: return "Ingredient Chain"
-        case 1: return "Recipe Collection"
-        case 2: return "Dessert Workshop"
-        default: return "Splash Screen"
-        }
-    }
-}
-
-struct SugarWorkshopOnboardingFooter: View {
-    @ObservedObject var presenter: SugarWorkshopOnboardingPresenter
-    var onFinished: () -> Void
-    var onSkip: () -> Void
-
-    var body: some View {
-        VStack(spacing: SugarWorkshopSpacing.regular) {
-            HStack(spacing: SugarWorkshopSpacing.compact) {
-                ForEach(0..<4, id: \.self) { index in
-                    Capsule()
-                        .fill(index == presenter.step ? SugarWorkshopSemanticColor.accent : SugarWorkshopSemanticColor.raisedSurface)
-                        .frame(width: index == presenter.step ? 28 : 10, height: 8)
-                }
-            }
-            SugarWorkshopSecondaryButton(title: "Skip", action: onSkip)
-            SugarWorkshopPrimaryButton(title: presenter.step == 3 ? "Start mixing" : "Continue", isEnabled: presenter.canAdvance) {
-                if presenter.step == 3 { onFinished() } else { presenter.advance() }
-            }
-        }
-        .padding(.horizontal, SugarWorkshopSpacing.comfortable)
-        .padding(.bottom, SugarWorkshopSpacing.generous)
-        .background(SugarWorkshopSemanticColor.screenBackground)
-    }
-}
